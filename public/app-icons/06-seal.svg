@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Печать</title>
+  <defs>
+    <mask id="ai06-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <circle cx="64" cy="64" r="50" fill="#fff"/>
+      <circle cx="86" cy="50" r="40" fill="#000"/>
+    </mask>
+    <linearGradient id="ai06-moon-g" x1="30" y1="20" x2="100" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8a80ff"/><stop offset="0.5" stop-color="#6357e0"/><stop offset="1" stop-color="#4c40b8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="238" fill="#1a1733"/>
+  <circle cx="256" cy="256" r="222" stroke="#6f64e8" stroke-opacity="0.55" stroke-width="8"/>
+  <circle cx="256" cy="256" r="196" stroke="#ffffff" stroke-opacity="0.08" stroke-width="3"/><g transform="translate(79.30 73.60) scale(2.85)"><circle cx="64" cy="64" r="50" fill="url(#ai06-moon-g)" mask="url(#ai06-moon)"/><polygon points="90,22 93.89,34.11 106,38 93.89,41.89 90,54 86.11,41.89 74,38 86.11,34.11" fill="#f0ae2e" stroke="#f0ae2e" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

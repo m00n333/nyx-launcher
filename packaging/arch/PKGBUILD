@@ -1,0 +1,126 @@
+# Maintainer: Nyx contributors
+#
+# Локальная сборка Arch-пакета Nyx Launcher.
+# Исходники берутся из этого же репозитория (../../ от packaging/arch),
+# ничего не скачивается по сети. Запускать через ../../build-pacman.sh
+# или вручную из packaging/arch: makepkg -sf
+
+pkgname=nyx-launcher
+pkgver=0.1.0
+pkgrel=4
+pkgdesc="Автономный лаунчер Minecraft Nyx Launcher"
+replaces=('nodra-launcher')
+conflicts=('nodra-launcher')
+provides=('nodra-launcher')
+arch=('x86_64' 'aarch64')
+url="https://github.com/m00n333/nyx-launcher"
+license=('GPL-3.0-only')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'openssl' 'librsvg')
+makedepends=('rust' 'cargo' 'bun' 'pkgconf')
+options=('!debug')
+source=()
+sha256sums=()
+
+# Снимок проекта кладём в $srcdir/project, чтобы сборка не мусорила в рабочем
+# дереве и не зависела от уже собранных dist/ и src-tauri/target.
+prepare() {
+  local root
+  root="$(cd "$startdir/../.." && pwd)"
+
+  rm -rf "$srcdir/project"
+  mkdir -p "$srcdir/project"
+
+  tar -C "$root" \
+    --exclude='./.git' \
+    --exclude='./.agents' \
+    --exclude='./.opencode' \
+    --exclude='./.env*' \
+    --exclude='./website' \
+    --exclude='./dist-release' \
+    --exclude='./download.html' \
+    --exclude='./CHAT.md' \
+    --exclude='./NYX-SKILLS.ru.md' \
+    --exclude='./skills-lock.json' \
+    --exclude='./node_modules' \
+    --exclude='./dist' \
+    --exclude='./installers' \
+    --exclude='./*.pkg.tar.zst' \
+    --exclude='./design-plans' \
+    --exclude='./packaging' \
+    --exclude='./src-tauri/target' \
+    --exclude='./src-tauri/gen' \
+    --exclude='./.github' \
+    --exclude='./media/bg' \
+    --exclude='./media/music' \
+    --exclude='./media/packs' \
+    --exclude='./screenshots' \
+    --exclude='./*.log' \
+    --exclude='./__preview*' \
+    -cf - . | tar -C "$srcdir/project" -xf -
+}
+
+build() {
+  cd "$srcdir/project"
+
+  # bun и rustup обычно живут в домашнем каталоге, а не в /usr/bin.
+  export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+  # Чистая сборка: старый кэш мог быть собран с -march=native и давать SIGILL
+  # на другом CPU, даже если флаги уже исправлены.
+  export CARGO_TARGET_DIR="$srcdir/cargo-target"
+  rm -rf "$CARGO_TARGET_DIR"
+  # Портативный бинарник: без native/host-v3, чтобы работал на любых x86_64
+  # CPU (в т.ч. старые Ryzen/VM), а не только на машине сборки.
+  local cpu_flags=""
+  export RUSTFLAGS="-C opt-level=3"
+  if [[ "$CARCH" == x86_64 ]]; then
+    RUSTFLAGS+=" -C target-cpu=x86-64"
+    cpu_flags="-march=x86-64 -mtune=generic"
+  fi
+
+  # В CachyOS/Arch makepkg включает -march=native и GCC LTO (-flto=auto)
+  # в CFLAGS. C-зависимости (ring, zstd-sys) тогда получают AVX-инструкции
+  # машины сборки (SIGILL на других CPU) и LTO-байткод, который rust-lld не
+  # умеет линковать (undefined symbol ZSTD_*/ring_core_*). Убираем -flto,
+  # -march и -mtune, остальное оставляем как есть.
+  strip_flags() {
+    local flag
+    local -a kept=()
+    for flag in ${1:-}; do
+      case "$flag" in
+        -flto|-flto=*|-march=*|-mtune=*) continue ;;
+      esac
+      kept+=("$flag")
+    done
+    printf '%s' "${kept[*]}"
+  }
+  export CFLAGS="$cpu_flags $(strip_flags "${CFLAGS:-}")"
+  export CXXFLAGS="$cpu_flags $(strip_flags "${CXXFLAGS:-}")"
+  export LDFLAGS="$(strip_flags "${LDFLAGS:-}")"
+
+  bun install --frozen-lockfile
+  bun run build:web
+  cargo build --release --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+}
+
+package() {
+  local bin="$srcdir/cargo-target/release/nyx-launcher"
+  local icons="$srcdir/project/src-tauri/icons"
+
+  if [[ ! -f "$bin" ]]; then
+    echo "Не найден собранный бинарник: $bin" >&2
+    return 1
+  fi
+
+  # Cargo собирает бинарник nyx-launcher; в системе он называется
+  # nyx-launcher, чтобы совпадать с ярлыком и StartupWMClass.
+  [[ "$("$bin" --version)" == "$pkgver" ]] || { echo "Версия бинарника не совпадает с pkgver" >&2; return 1; }
+  install -Dm755 "$bin" "$pkgdir/usr/bin/nyx-launcher"
+
+  install -Dm644 "$icons/32x32.png"      "$pkgdir/usr/share/icons/hicolor/32x32/apps/nyx-launcher.png"
+  install -Dm644 "$icons/64x64.png"      "$pkgdir/usr/share/icons/hicolor/64x64/apps/nyx-launcher.png"
+  install -Dm644 "$icons/128x128.png"    "$pkgdir/usr/share/icons/hicolor/128x128/apps/nyx-launcher.png"
+  install -Dm644 "$icons/128x128@2x.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/nyx-launcher.png"
+  install -Dm644 "$icons/icon.png"       "$pkgdir/usr/share/icons/hicolor/512x512/apps/nyx-launcher.png"
+
+  install -Dm644 "$startdir/nyx-launcher.desktop" "$pkgdir/usr/share/applications/nyx-launcher.desktop"
+}

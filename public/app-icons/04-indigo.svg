@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Индиго</title>
+  <defs>
+    <mask id="ai04-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <circle cx="64" cy="64" r="50" fill="#fff"/>
+      <circle cx="86" cy="50" r="40" fill="#000"/>
+    </mask>
+
+  </defs>
+  <rect width="512" height="512" rx="108" fill="#5448c8"/>
+  <rect x="6" y="6" width="500" height="500" rx="102" stroke="#ffffff" stroke-opacity="0.18" stroke-width="5"/><g transform="translate(57.60 51.20) scale(3.2)"><circle cx="64" cy="64" r="50" fill="#f7f3e8" mask="url(#ai04-moon)"/><polygon points="90,22 93.89,34.11 106,38 93.89,41.89 90,54 86.11,41.89 74,38 86.11,34.11" fill="#ffd166" stroke="#ffd166" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Глянец</title>
+  <defs>
+    <mask id="ai14-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <circle cx="64" cy="64" r="50" fill="#fff"/>
+      <circle cx="86" cy="50" r="40" fill="#000"/>
+    </mask>
+    <linearGradient id="ai14-bg" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6a5ee6"/><stop offset="1" stop-color="#3d31aa"/>
+    </linearGradient>
+    <linearGradient id="ai14-moon-g" x1="30" y1="18" x2="100" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fffcfa"/><stop offset="1" stop-color="#e9e2d2"/>
+    </linearGradient>
+    <clipPath id="ai14-clip"><rect width="512" height="512" rx="108"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#ai14-bg)"/>
+  <g clip-path="url(#ai14-clip)">
+    <path d="M0 0 H512 V196 Q256 292 0 196 Z" fill="#ffffff" opacity="0.12"/>
+    <ellipse cx="256" cy="512" rx="330" ry="120" fill="#1b1560" opacity="0.28"/>
+  </g>
+  <rect x="6" y="6" width="500" height="500" rx="102" stroke="#ffffff" stroke-opacity="0.22" stroke-width="5"/><filter id="ai14-shadow" x="-40" y="-40" width="208" height="208" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#1b1560" flood-opacity="0.35"/>
+    </filter><g transform="translate(60.70 54.40) scale(3.15)" filter="url(#ai14-shadow)"><circle cx="64" cy="64" r="50" fill="url(#ai14-moon-g)" mask="url(#ai14-moon)"/><polygon points="90,22 93.89,34.11 106,38 93.89,41.89 90,54 86.11,41.89 74,38 86.11,34.11" fill="#ffd166" stroke="#ffd166" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

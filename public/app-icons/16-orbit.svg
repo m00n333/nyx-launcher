@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Орбита</title>
+  <defs>
+    <mask id="ai16-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <circle cx="64" cy="64" r="50" fill="#fff"/>
+      <circle cx="86" cy="50" r="40" fill="#000"/>
+    </mask>
+    <linearGradient id="ai16-moon-g" x1="30" y1="20" x2="100" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8a80ff"/><stop offset="0.5" stop-color="#6357e0"/><stop offset="1" stop-color="#4c40b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="#121126"/>
+  <rect x="5" y="5" width="502" height="502" rx="103" stroke="#ffffff" stroke-opacity="0.09" stroke-width="5"/>
+  <g transform="rotate(-24 256 256)">
+    <ellipse cx="256" cy="256" rx="196" ry="74" stroke="#756af0" stroke-opacity="0.55" stroke-width="7"/>
+    <circle cx="439" cy="232" r="11" fill="#ffd166"/>
+  </g><g transform="translate(61.10 75.20) scale(2.95)"><circle cx="64" cy="64" r="50" fill="url(#ai16-moon-g)" mask="url(#ai16-moon)"/><polygon points="90,22 93.89,34.11 106,38 93.89,41.89 90,54 86.11,41.89 74,38 86.11,34.11" fill="#f0ae2e" stroke="#f0ae2e" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

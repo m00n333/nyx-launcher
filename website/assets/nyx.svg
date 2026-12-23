@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Nyx Launcher</title>
+  <defs>
+    <mask id="cut"><circle cx="64" cy="64" r="50" fill="#fff"/><circle cx="86" cy="50" r="40" fill="#000"/></mask>
+    <linearGradient id="moon" x1="30" y1="16" x2="98" y2="112" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c1baff"/><stop offset=".5" stop-color="#8a7dff"/><stop offset="1" stop-color="#6558e0"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#7b70ff" stop-opacity=".42"/><stop offset="1" stop-color="#7b70ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="60" cy="68" r="60" fill="url(#glow)"/>
+  <circle cx="64" cy="64" r="50" mask="url(#cut)" fill="url(#moon)"/>
+  <polygon points="90,22 93.89,34.11 106,38 93.89,41.89 90,54 86.11,41.89 74,38 86.11,34.11" fill="#ffd166" stroke="#ffd166" stroke-width="3" stroke-linejoin="round"/>
+</svg>

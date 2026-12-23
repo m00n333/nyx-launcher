@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Ночное небо</title>
+  <defs>
+    <mask id="ai13-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <circle cx="64" cy="64" r="50" fill="#fff"/>
+      <circle cx="86" cy="50" r="40" fill="#000"/>
+    </mask>
+    <linearGradient id="ai13-bg" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#101a3d"/><stop offset="1" stop-color="#131030"/>
+    </linearGradient>
+    <radialGradient id="ai13-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(130 110) rotate(30) scale(300 260)">
+      <stop offset="0" stop-color="#3d63c9" stop-opacity="0.25"/><stop offset="1" stop-color="#3d63c9" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#ai13-bg)"/>
+  <rect width="512" height="512" rx="108" fill="url(#ai13-glow)"/>
+  <rect x="5" y="5" width="502" height="502" rx="103" stroke="#ffffff" stroke-opacity="0.10" stroke-width="5"/>
+  <circle cx="84" cy="90" r="3" fill="#dfe5ff" opacity="0.5"/><circle cx="420" cy="110" r="2.5" fill="#dfe5ff" opacity="0.5"/><circle cx="350" cy="420" r="3" fill="#dfe5ff" opacity="0.5"/><circle cx="110" cy="390" r="2" fill="#dfe5ff" opacity="0.5"/><circle cx="390" cy="320" r="2" fill="#dfe5ff" opacity="0.5"/><circle cx="180" cy="60" r="2" fill="#dfe5ff" opacity="0.5"/><circle cx="300" cy="70" r="1.8" fill="#dfe5ff" opacity="0.5"/><circle cx="70" cy="250" r="1.8" fill="#dfe5ff" opacity="0.5"/><circle cx="440" cy="230" r="2.2" fill="#dfe5ff" opacity="0.5"/><filter id="ai13-shadow" x="-40" y="-40" width="208" height="208" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#050818" flood-opacity="0.55"/>
+    </filter><g transform="translate(66.90 60.80) scale(3.05)" filter="url(#ai13-shadow)"><circle cx="64" cy="64" r="50" fill="#f2eee4" mask="url(#ai13-moon)"/><polygon points="90,22 93.89,34.11 106,38 93.89,41.89 90,54 86.11,41.89 74,38 86.11,34.11" fill="#ffd166" stroke="#ffd166" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

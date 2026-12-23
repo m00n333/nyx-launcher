@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nyx Launcher — Minecraft по-своему</title>
+  <meta name="description" content="Открытый лаунчер Minecraft для Windows, Linux и macOS. Создавай сборки, выбирай моды на Modrinth и сохраняй резервные копии миров.">
+  <meta name="theme-color" content="#050508">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Nyx Launcher — Minecraft по-своему">
+  <meta property="og:description" content="Сборки, моды с Modrinth и бэкапы миров в одном открытом лаунчере.">
+  <meta property="og:image" content="assets/night.webp">
+  <meta property="og:image:alt" content="Светящийся полумесяц Nyx с золотой звездой над водой">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Nyx Launcher — Minecraft по-своему">
+  <meta name="twitter:description" content="Независимый лаунчер Minecraft для Windows, Linux и macOS.">
+  <meta name="twitter:image" content="assets/night.webp">
+  <link rel="icon" href="assets/nyx.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/Cantarell-VF.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="mast">
+    <div class="wrap bar">
+      <a class="brand" href="#top" aria-label="Nyx Launcher — главная"><img src="assets/nyx.svg" width="38" height="38" alt="">Nyx Launcher</a>
+      <nav id="menu" aria-label="Основное меню">
+        <a href="#features">Возможности</a>
+        <a href="#themes">Оформление</a>
+        <a href="#install">Установка</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="button ink" href="#install"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Скачать</a>
+      <button class="toggle" hidden aria-controls="menu" aria-expanded="false" aria-label="Меню"><span></span><span></span></button>
+    </div>
+  </header>
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="headline">
+      <div class="intro">
+        <h1 id="headline">Nyx Launcher</h1>
+        <p>Выбирай версию Minecraft, ставь моды с&nbsp;Modrinth и&nbsp;сохраняй резервные копии миров.</p>
+        <div class="actions">
+          <a class="button primary" href="#install"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Скачать Nyx</a>
+          <a class="button outline" href="guide.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/></svg>Документация</a>
+        </div>
+        <ul class="platforms" aria-label="Поддерживаемые системы">
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4.4 10.1 3.3v8H2zm9.5-1.3L22 1.6v9.7H11.5zM2 12.7h8.1v8L2 19.6zm9.5 0H22v9.7l-10.5-1.5z"/></svg>Windows</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 1c.1 2.8-2.2 5.2-4.9 5.2C12 3.7 14.2 1.2 17 1Zm3.9 16.4c-.5 1.2-1 2.1-1.8 3.2-1.1 1.5-2.3 2.5-3.8 2-2.5-1-3.1-1-5.7 0-1.4.5-2.7-.5-3.8-2C2 15.5 1.9 9 6.4 6.9c2.6-1.3 4.5.4 6 .4 1.7 0 4.6-2.3 7.9.9-3.9 2.6-3.5 7.1.6 9.2Z"/></svg>macOS</li><li><svg viewBox="0 0 24 24" aria-hidden="true" fill-rule="evenodd"><path d="M11.8.9c-3.3 0-4.5 2.4-4.4 5.7.1 4.2-5 6.2-4.2 11.1L1.7 20c-.9 1.9 4.1 2.4 6.3 2.9q1.6.1 2.2-1h3.9c1.7 2.2 5.4-.2 7.8-1 1.3-.6.3-1.7-.6-2.5 1.2-4.9-4.6-8.1-4.5-12.1.1-3.8-1.9-5.4-5-5.4ZM9.1 6a1.2 1.6 0 1 1 2.4 0l-.1.6-2.1.6Zm3.5 0a1.3 1.6 0 1 1 2.5 0l-.3 1.2-2.2-.7ZM9 8.3l3-1.2 3 1.2-3 1.6Zm-.4 1.2 3.4 1.4 3.3-1.4c1.2 3.6 3.6 6.2 2 7.5-1.7-.6-2.7.9-3.1 2.8-1.4.5-3 .5-4.4 0C9 17.9 8 16.7 6.7 17c-1.5-1 1-4.7 1.9-7.5Z"/></svg>Linux</li>
+        </ul>
+      </div>
+      <div class="night" aria-hidden="true">
+        <div class="scene">
+          <img class="terrain" src="assets/valley.webp" width="2560" height="1440" fetchpriority="high" alt="">
+          <img class="moon" src="assets/moon.webp" width="1600" height="1440" fetchpriority="high" alt="">
+          <img class="star" src="assets/star.webp" width="1000" height="1000" alt="">
+        </div>
+      </div>
+    </section>
+    <section class="wrap features" id="features" aria-label="Возможности">
+      <article>
+        <svg class="etch" viewBox="0 0 56 52" aria-hidden="true">
+          <path fill="currentColor" d="m5 32 23 12 23-12v5L28 49 5 37z"/>
+          <path d="m5 31 23-12 23 12-23 12zM5 22l23-12 23 12-23 12z" fill="var(--night)"/>
+          <path d="M5 14 28 2l23 12-23 12z" fill="var(--panel)"/>
+          <path d="m13 14 15-8 15 8-15 8z" fill="currentColor"/>
+        </svg>
+        <h2>Сборки и версии</h2>
+        <p>Выбирай версию игры, загрузчик и&nbsp;объём памяти для каждой сборки. Nyx поможет найти и скачать Java.</p>
+      </article>
+      <article>
+        <svg class="etch" viewBox="0 0 56 52" aria-hidden="true">
+          <path d="m3 20 12-6 12 6v14l-12 6-12-6zM3 20l12 6 12-6M15 26v14"/>
+          <path d="m28 7 11-5 12 6v13l-11 6-12-6zM28 7l12 6 11-5M40 13v14"/>
+          <path d="m25 31 12-6 12 6v13l-12 6-12-6z" fill="var(--panel)"/>
+          <path d="m37 37 12-6v13l-12 6zM15 26l12-6v10l-3 2v3l-9 5zM40 13l11-5v13l-11 6z" fill="currentColor"/>
+          <path d="m25 31 12 6"/>
+        </svg>
+        <h2>Каталог Modrinth</h2>
+        <p>Устанавливай моды, модпаки, шейдеры и&nbsp;наборы ресурсов прямо из лаунчера. Фильтры помогут выбрать версию.</p>
+      </article>
+      <article>
+        <svg class="etch" viewBox="0 0 56 52" aria-hidden="true">
+          <path d="m4 19 24-13 24 13v17L28 49 4 36z" fill="var(--panel)"/>
+          <path d="M28 32 52 19v17L28 49z" fill="currentColor"/>
+          <path d="m4 19 24 13v17M14 24v6l6 3v-6m-13 7 6 3m7-1 5 3"/>
+          <path d="m14 14 13 7 6-3 8 4 6-3-15-8-5 3-7-3z" fill="currentColor"/>
+          <path stroke="var(--panel)" d="m34 32 5-3v6l6-3m-11 9 4-2"/>
+        </svg>
+        <h2>Миры и серверы</h2>
+        <p>Сохраняй адреса серверов для каждой сборки. Перед сменой модов сделай резервную копию мира.</p>
+      </article>
+    </section>
+    <section class="tint" id="themes" aria-labelledby="themes-title">
+      <div class="wrap split themes">
+        <div>
+          <div class="eyebrow"><span class="rule"></span>Оформление</div>
+          <h2 id="themes-title">Шесть тем</h2>
+          <p>Посмотри, как меняется экран «Сборки» в&nbsp;стиле «Игра».</p>
+          <fieldset class="swatches">
+            <legend class="sr">Тема на снимке лаунчера</legend>
+            <label><input class="sr" name="theme" type="radio" value="paper"><span><i style="--bg:#efece4;--card:#fbfaf6;--fg:#15161a"></i>Бумага</span></label>
+            <label><input class="sr" name="theme" type="radio" value="graphite"><span><i style="--bg:#0f1012;--card:#17181b;--fg:#f4f3ef"></i>Графит</span></label>
+            <label><input class="sr" name="theme" type="radio" value="midnight" checked><span><i style="--bg:#090f1d;--card:#111b2e;--fg:#eef3ff"></i>Полночная синяя</span></label>
+            <label><input class="sr" name="theme" type="radio" value="cyberpunk"><span><i style="--bg:#0d0916;--card:#181026;--fg:#f7f1ff"></i>Киберпанк</span></label>
+            <label><input class="sr" name="theme" type="radio" value="aurora"><span><i style="--bg:#061411;--card:#0c211c;--fg:#eafff6"></i>Аврора</span></label>
+            <label><input class="sr" name="theme" type="radio" value="terracotta"><span><i style="--bg:#f3e7da;--card:#fff9f2;--fg:#2b1b12"></i>Терракота</span></label>
+          </fieldset>
+        </div>
+        <figure>
+          <a class="screen" href="assets/midnight.webp" aria-label="Увеличить снимок интерфейса">
+            <img id="shot" loading="lazy" width="1920" height="1248" alt="Экран сборок Nyx Launcher, тема «Полночная синяя»" src="assets/midnight.webp">
+            <svg class="zoom icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/></svg>
+          </a>
+          <figcaption>Интерфейс Nyx Launcher с тестовыми сборками</figcaption>
+        </figure>
+      </div>
+      <dialog aria-label="Снимок интерфейса Nyx">
+        <form method="dialog"><button class="close" aria-label="Закрыть снимок">×</button></form>
+        <div class="enlarged" tabindex="0" role="region" aria-label="Просмотр снимка"><img alt="Увеличенный снимок интерфейса" width="1920" height="1248"></div>
+      </dialog>
+    </section>
+    <section class="wrap languages" aria-labelledby="langs">
+      <div><h2 id="langs">12 языков</h2>
+        <p>Выбери язык при первом запуске или смени его позже в настройках.</p></div>
+      <ul><li lang="ru">Русский</li><li lang="en">English</li><li lang="uk">Українська</li><li lang="de">Deutsch</li><li lang="es">Español</li><li lang="fr">Français</li><li lang="pt-BR">Português (Brasil)</li><li lang="pl">Polski</li><li lang="tr">Türkçe</li><li lang="zh-Hans">简体中文</li><li lang="ja">日本語</li><li lang="ko">한국어</li></ul>
+    </section>
+    <section id="install" class="install" aria-labelledby="get">
+      <div class="wrap split">
+        <div>
+          <div class="eyebrow"><span class="rule"></span>Установка</div>
+          <h2 id="get">Скачать Nyx</h2>
+          <p id="release-status" role="status">Выбери систему и проверь, какие установщики опубликованы на GitHub.</p>
+          <button type="button" class="button light" id="check-release" hidden>Найти установщики</button>
+          <a class="button light" href="guide.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/></svg>Как собрать лаунчер</a>
+        </div>
+        <div class="systems">
+          <div class="choices" role="group" aria-label="Операционная система">
+            <button type="button" aria-pressed="true" aria-controls="windows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4.4 10.1 3.3v8H2zm9.5-1.3L22 1.6v9.7H11.5zM2 12.7h8.1v8L2 19.6zm9.5 0H22v9.7l-10.5-1.5z"/></svg>Windows</button>
+            <button type="button" aria-pressed="false" aria-controls="macos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 1c.1 2.8-2.2 5.2-4.9 5.2C12 3.7 14.2 1.2 17 1Zm3.9 16.4c-.5 1.2-1 2.1-1.8 3.2-1.1 1.5-2.3 2.5-3.8 2-2.5-1-3.1-1-5.7 0-1.4.5-2.7-.5-3.8-2C2 15.5 1.9 9 6.4 6.9c2.6-1.3 4.5.4 6 .4 1.7 0 4.6-2.3 7.9.9-3.9 2.6-3.5 7.1.6 9.2Z"/></svg>macOS</button>
+            <button type="button" aria-pressed="false" aria-controls="linux"><svg viewBox="0 0 24 24" aria-hidden="true" fill-rule="evenodd"><path d="M11.8.9c-3.3 0-4.5 2.4-4.4 5.7.1 4.2-5 6.2-4.2 11.1L1.7 20c-.9 1.9 4.1 2.4 6.3 2.9q1.6.1 2.2-1h3.9c1.7 2.2 5.4-.2 7.8-1 1.3-.6.3-1.7-.6-2.5 1.2-4.9-4.6-8.1-4.5-12.1.1-3.8-1.9-5.4-5-5.4ZM9.1 6a1.2 1.6 0 1 1 2.4 0l-.1.6-2.1.6Zm3.5 0a1.3 1.6 0 1 1 2.5 0l-.3 1.2-2.2-.7ZM9 8.3l3-1.2 3 1.2-3 1.6Zm-.4 1.2 3.4 1.4 3.3-1.4c1.2 3.6 3.6 6.2 2 7.5-1.7-.6-2.7.9-3.1 2.8-1.4.5-3 .5-4.4 0C9 17.9 8 16.7 6.7 17c-1.5-1 1-4.7 1.9-7.5Z"/></svg>Linux</button>
+          </div>
+          <section id="windows">
+            <h3>Windows 10 и 11</h3>
+            <p>Установщик NSIS для x64 в формате <code>.exe</code> без цифровой подписи. Для интерфейса нужен WebView2. Если его нет, установщик попробует загрузить его у Microsoft.</p>
+            <div class="downloads"></div>
+            <a href="guide.html#windows">Сборка для Windows</a>
+          </section>
+          <section id="macos">
+            <h3>macOS</h3>
+            <p>Для Apple Silicon и Intel предусмотрены разные образы <code>.dmg</code>. Приложение имеет локальную подпись ad-hoc и не прошло нотариализацию Apple.</p>
+            <div class="downloads"></div>
+            <a href="guide.html#macos">Сборка для macOS</a>
+          </section>
+          <section id="linux">
+            <h3>Linux и Arch Linux</h3>
+            <p>Доступны форматы сборки <code>.deb</code>, <code>.rpm</code> и <code>.AppImage</code>. Для Arch Linux в проекте есть отдельный скрипт сборки пакета через <code>makepkg</code>.</p>
+            <div class="downloads"></div>
+            <a href="guide.html#linux">Сборка для Linux и Arch</a>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section class="wrap split questions" id="faq" aria-labelledby="faq-title">
+      <div><div class="eyebrow"><span class="rule"></span>FAQ</div><h2 id="faq-title">Частые вопросы</h2></div>
+      <div>
+        <details><summary>Какие загрузчики поддерживаются?</summary><p>Fabric, Quilt, Forge и NeoForge. Для игры без модов можно выбрать обычную версию Minecraft от Mojang.</p></details>
+        <details><summary>Как войти в аккаунт?</summary><p>Nyx открывает системный браузер для входа в Microsoft. Пароль ты вводишь на сайте Microsoft. Также можно выбрать офлайн-аккаунт или сторонний сервер Yggdrasil.</p></details>
+        <details><summary>Можно ли менять скины и плащи?</summary><p>Да, в разделе «Скины» можно управлять скинами и плащами для аккаунта Microsoft.</p></details>
+        <details><summary>Как выбрать другое оформление?</summary><p>В настройках выбери стиль «Стандартный», «Игра» или «Анимации». Цветовую тему можно менять отдельно. При первом запуске лаунчер предложит выбрать язык и дизайн.</p></details>
+        <details><summary>Как обновлять лаунчер?</summary><p>Встроенного автообновления нет. Для обновления из исходников собери новую версию. В Arch Linux для этого есть скрипт <a href="guide.html#arch">update-launcher.sh</a>.</p></details>
+        <details><summary>Кто разрабатывает Nyx?</summary><p>Nyx — независимый форк Adequate Launcher на основе <a href="https://github.com/millida/launcher">Millida Launcher</a>. Авторские права на исходный проект принадлежат Millida (© 2024–2026). В Nyx удалены сервисы Millida, включая магазин и телеметрию.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <div class="bottom"><a class="brand" href="#top" aria-label="Nyx Launcher — главная"><img src="assets/nyx.svg" width="38" height="38" alt="">Nyx Launcher</a>
+        <nav aria-label="Ссылки в подвале"><a href="#features">Возможности</a><a href="#themes">Оформление</a><a href="#install">Установка</a><a href="guide.html">Документация</a></nav>
+      </div>
+      <div class="credits">
+        <p>Nyx Launcher — независимый форк Millida Launcher. Исходный проект © 2024–2026 Millida. Лицензия <a href="https://www.gnu.org/licenses/gpl-3.0.txt">GPL-3.0-only</a>. Шрифт <a href="assets/Cantarell-COPYING.txt">Cantarell</a>.</p>
+        <p>Неофициальный проект, не связан с Mojang или Microsoft и не одобрен ими. Minecraft — товарный знак Mojang Synergies AB.</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

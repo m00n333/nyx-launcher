@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Nyx Launcher
+GenericName=Minecraft Launcher
+Comment=Автономный лаунчер Minecraft
+Comment[en]=Standalone Minecraft launcher
+Exec=/usr/bin/nyx-launcher
+TryExec=/usr/bin/nyx-launcher
+Icon=nyx-launcher
+Terminal=false
+Categories=Game;
+Keywords=minecraft;launcher;nyx;
+StartupNotify=true
+StartupWMClass=nyx-launcher

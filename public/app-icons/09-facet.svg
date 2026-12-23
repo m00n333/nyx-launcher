@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <title>Грань</title>
+  <defs>
+    <mask id="ai09-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <circle cx="64" cy="64" r="50" fill="#fff"/>
+      <circle cx="86" cy="50" r="40" fill="#000"/>
+    </mask>
+
+  </defs>
+  <rect width="512" height="512" rx="108" fill="#17152e"/>
+  <rect x="5" y="5" width="502" height="502" rx="103" stroke="#ffffff" stroke-opacity="0.09" stroke-width="5"/>
+  <g transform="translate(51.40 44.80) scale(3.3)">
+    <g mask="url(#ai09-moon)">
+      <circle cx="64" cy="64" r="50" fill="#5b50d6"/>
+      <polygon points="20,20 96,18 72,60 22,70" fill="#8a80ff" opacity="0.9"/>
+      <polygon points="18,66 76,58 96,102 56,116 18,98" fill="#4439b4"/>
+      <polygon points="72,58 98,18 112,64 96,102" fill="#6a5ee6" opacity="0.75"/>
+      <path d="M20 66 L72 58 L96 102 M72 58 L96 18" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.6"/>
+    </g>
+    <polygon points="90,22 93.89,34.11 106,38 93.89,41.89 90,54 86.11,41.89 74,38 86.11,34.11" fill="#f2b134" stroke="#f2b134" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>
