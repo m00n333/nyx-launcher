@@ -25,22 +25,14 @@ Use x64 on Windows, Intel or Apple Silicon on macOS, and DEB, RPM or AppImage on
 
 ### Arch Linux x86_64
 
-To install or update to `0.1.0-4`, paste the entire block into Bash.
-It downloads the package from GitHub Releases and verifies SHA-256 before running pacman.
-The package has no PGP signature. The temporary file is removed after installation.
+Install or update Nyx Launcher from the latest stable release:
 
 ```bash
-(
-  set -e
-  pkg=$(mktemp --suffix=.pkg.tar.zst)
-  trap 'rm -f -- "$pkg"' EXIT
-  curl -fL https://github.com/m00n333/nyx-launcher/releases/download/v0.1.0/nyx-launcher-0.1.0-4-x86_64.pkg.tar.zst -o "$pkg"
-  echo "8f430d4ce08e22e22dbf35f69d8db5b8bf094d8574ca46fd13a9d932ee95842b  $pkg" | sha256sum -c -
-  sudo pacman -U "$pkg"
-)
+curl -fsSL https://raw.githubusercontent.com/m00n333/nyx-launcher/main/install.sh | bash
 ```
 
-Updates are manual. To build the package from source, run `./build-pacman.sh`.
+The [installer](install.sh) verifies the SHA-256 checksum, package name and version. Only the `pacman` installation requires `sudo`.
+The package has no PGP signature. To build from source, run `./build-pacman.sh`.
 
 ## Build
 

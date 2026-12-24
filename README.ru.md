@@ -26,22 +26,14 @@ Nyx Launcher — независимый лаунчер для Minecraft с от�
 
 ### Arch Linux x86_64
 
-Для установки или обновления до `0.1.0-4` скопируйте весь блок в Bash.
-Он скачает пакет из GitHub Releases и проверит SHA-256 до запуска pacman.
-Пакет без подписи PGP. После установки временный файл удалится.
+Установка и обновление Nyx Launcher из последнего стабильного релиза:
 
 ```bash
-(
-  set -e
-  pkg=$(mktemp --suffix=.pkg.tar.zst)
-  trap 'rm -f -- "$pkg"' EXIT
-  curl -fL https://github.com/m00n333/nyx-launcher/releases/download/v0.1.0/nyx-launcher-0.1.0-4-x86_64.pkg.tar.zst -o "$pkg"
-  echo "8f430d4ce08e22e22dbf35f69d8db5b8bf094d8574ca46fd13a9d932ee95842b  $pkg" | sha256sum -c -
-  sudo pacman -U "$pkg"
-)
+curl -fsSL https://raw.githubusercontent.com/m00n333/nyx-launcher/main/install.sh | bash
 ```
 
-Обновления устанавливаются вручную. Для сборки из исходников используйте `./build-pacman.sh`.
+[Установщик](install.sh) проверяет SHA-256, имя и версию пакета. Только установка через `pacman` требует `sudo`.
+Пакет без подписи PGP. Для сборки из исходников используйте `./build-pacman.sh`.
 
 ## Сборка
 
