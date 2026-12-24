@@ -2,10 +2,9 @@
 
 [English](README.md) · [Инструкция по сборке](BUILDING.ru.md) · [Безопасность](SECURITY.ru.md)
 
-Nyx Launcher — автономный лаунчер Minecraft с открытым исходным кодом для Windows, macOS и Linux.
-Это форк [Millida Launcher](https://github.com/millida/launcher) (GPL-3.0-only), из которого удалены
-все сервисы Миллиды: аккаунты, магазин, донаты, косметика, хостинг, друзья/чаты/голос, телеметрия и
-автообновление.
+Nyx Launcher — независимый лаунчер для Minecraft с открытым исходным кодом.
+Работает на Windows, macOS и Linux. Позволяет создавать сборки, устанавливать моды
+и управлять версиями игры. Встроенного магазина и телеметрии нет.
 
 ## Возможности
 
@@ -53,9 +52,9 @@ bun run tauri build
 
 ## Бренд и лицензия
 
-Nyx Launcher — независимый форк Millida Launcher. Он не связан с Millida, Mojang, Microsoft или
-брендом Minecraft, не спонсируется и не одобряется ими. Minecraft — товарный знак Mojang
-Synergies AB; это не официальный продукт или сервис Minecraft.
+В Nyx используется исходный код [Millida Launcher](https://github.com/millida/launcher).
+Проект не связан с Millida, Mojang или Microsoft и не является официальным продуктом Minecraft.
+Minecraft — товарный знак Mojang Synergies AB.
 
 Проект распространяется под лицензией GPL-3.0-only. Исходные лицензия, уведомление об авторских
 правах, список сторонних компонентов и политика товарных знаков сохранены в `LICENSE`, `NOTICE`,

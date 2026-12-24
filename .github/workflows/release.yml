@@ -21,9 +21,39 @@ env:
   RUST_BACKTRACE: 1
 
 jobs:
+  check_release:
+    name: Check for an existing release
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.lookup.outputs.published }}
+    steps:
+      - name: Check whether the tag already has a release
+        id: lookup
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag=$(jq -rn --arg tag "$GITHUB_REF_NAME" '$tag | @uri')
+          status=$(curl --silent --show-error --retry 3 --max-time 30 \
+            -H "Authorization: Bearer $GH_TOKEN" --output /dev/null --write-out '%{http_code}' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+          case "$status" in
+            200)
+              echo "Release already exists. Keeping the published assets."
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Release lookup returned HTTP $status"; exit 1 ;;
+          esac
+
   ci:
+    needs: check_release
+    if: needs.check_release.outputs.published != 'true'
     uses: ./.github/workflows/ci.yml
   security:
+    needs: check_release
+    if: needs.check_release.outputs.published != 'true'
     uses: ./.github/workflows/security.yml
   build:
     needs: [ci, security]
