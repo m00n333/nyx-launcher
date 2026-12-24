@@ -40,7 +40,7 @@ def main():
     parser.add_argument("--tag")
     parser.add_argument("--input", type=Path, default=Path("installers"))
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--arch", action="store_true", help="Include the local x86_64 Arch package")
+    parser.add_argument("--arch", action="store_true", help="Include the x86_64 Arch package from --input")
     args = parser.parse_args()
     version, revision = release_version()
     if args.tag is not None:
@@ -55,7 +55,7 @@ def main():
     )]
     files.append(args.input / f"Nyx Launcher-{version}-1.x86_64.rpm")
     if args.arch:
-        files.append(Path(f"nyx-launcher-{version}-{revision}-x86_64.pkg.tar.zst"))
+        files.append(args.input / f"nyx-launcher-{version}-{revision}-x86_64.pkg.tar.zst")
     for path in files:
         require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0,
                 f"Missing or invalid package: {path}")

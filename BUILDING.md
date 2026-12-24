@@ -104,6 +104,15 @@ To reuse existing images, run `NYX_REUSE_IMAGES=1 ./docker-build.sh all`.
 Rebuild normally after changing a Dockerfile. For Arch Linux, run `./build-pacman.sh` as a regular user.
 The `./update-launcher.sh` script also installs the package with pacman.
 
+## Checking release assets
+
+From the repository root, run `python3 scripts/check-release.py --tag v0.1.0 --input installers --output installers/v0.1.0`.
+Use the current version and a new output directory. Verify the copies with
+`(cd installers/v0.1.0 && sha256sum --check SHA256SUMS.txt)`.
+
+Add `--arch` only when the input directory contains an isolated x86_64 Arch build.
+Before publishing, check the paths embedded in the binary and inspect `.BUILDINFO`. A local build may expose the username and installed software.
+
 ## If the build fails
 
 | Error | What to do |
