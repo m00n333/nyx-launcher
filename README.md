@@ -16,7 +16,7 @@ Create instances, install mods and manage game versions. Nyx has no built-in sto
 - Worlds, servers and per-profile settings (memory, Java, JVM arguments).
 - 12 interface languages, six color themes and three interface styles.
 
-![Nyx Launcher builds screen with sample data in the Midnight theme](website/assets/midnight.webp)
+![Nyx Launcher builds screen with sample data in the Midnight theme](.github/launcher.webp)
 
 ## Installation
 

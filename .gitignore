@@ -31,7 +31,7 @@ public/**/*.txt
 /NYX-SKILLS.ru.md
 /.agents/
 /skills-lock.json
-/website/assets/island.webp
+/website/
 *.key
 *.p12
 *.pfx
