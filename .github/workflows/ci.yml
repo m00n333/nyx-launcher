@@ -135,11 +135,11 @@ jobs:
       - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2
         if: runner.os == 'Linux'
         with:
-          tool: cargo-deny
+          tool: cargo-deny@0.22.3
 
       - name: License check
         if: runner.os == 'Linux'
-        run: cargo deny --manifest-path src-tauri/Cargo.toml check --config deny.toml licenses
+        run: cargo deny --manifest-path src-tauri/Cargo.toml --locked --config deny.toml check licenses
 
   audit:
     name: Audit
