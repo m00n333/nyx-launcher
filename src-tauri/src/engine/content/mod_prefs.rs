@@ -230,6 +230,60 @@ pub fn content_tags(profile: &str, kind: &str) -> Vec<String> {
     all.into_iter().collect()
 }
 
+/// A previous launch could install a second Cloth Config when Connector
+/// exposed the pack's cloth_config as cloth-config2. Only undo that exact
+/// repair: unchanged folder, original still enabled, extra file verified.
+pub(crate) fn extra_cloth_config(
+    dir: &Path,
+    miss: &serde_json::Value,
+    key: &str,
+) -> Option<String> {
+    if miss["key"].as_str()? != key
+        || !miss["ids"]
+            .as_array()?
+            .iter()
+            .any(|id| id == "cloth-config2")
+    {
+        return None;
+    }
+    let prefs = load_at(dir);
+    let origin = prefs.pack_origin?;
+    let entries: Vec<ContentEntry> =
+        serde_json::from_slice(&std::fs::read(dir.join(CONTENT_MANIFEST)).ok()?).ok()?;
+    let mods = dir.join(content_dir("mod"));
+    let mut copies = content_files(dir, "mod").into_iter().filter(|f| {
+        f.starts_with("cloth-config-")
+            && f.ends_with(".jar")
+            && mods.join(f).is_file()
+            && read_file_meta(&mods.join(f), "mod", f).mod_id == "cloth_config"
+    });
+    let (a, b) = (copies.next()?, copies.next()?);
+    if copies.next().is_some() {
+        return None;
+    }
+    let shipped = |file| origin.contains(&content_key("mod", "", file));
+    let extra = match (shipped(&a), shipped(&b)) {
+        (true, false) => b,
+        (false, true) => a,
+        _ => return None,
+    };
+    let entry = entries
+        .iter()
+        .find(|e| e.kind == "mod" && e.project_id == "9s6osm5g" && e.file_name == extra)?;
+    let project = content_key("mod", &entry.project_id, &extra);
+    if origin.contains(&project)
+        || prefs.locked.contains(&project)
+        || prefs.locked.contains(&content_key("mod", "", &extra))
+        || prefs.pending.iter().any(|p| p.name == extra)
+        || mods.join(format!("{extra}.disabled")).try_exists().ok()?
+        || entry.sha512.is_empty()
+        || !hash_matches(&mods.join(&extra), &Sum::Sha512(&entry.sha512))
+    {
+        return None;
+    }
+    Some(extra)
+}
+
 /// Remembers the files a pack shipped right after it was placed, so the build
 /// page can tell them from what the player added later.
 pub(crate) fn record_pack_origin(profile: &str) {

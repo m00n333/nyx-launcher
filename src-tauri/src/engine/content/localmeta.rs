@@ -18,7 +18,7 @@ const NESTED_DEPTH: u32 = 3;
 /// Bumped whenever the parser starts extracting a new field: cache entries are
 /// keyed by (size, mtime), so without it an old cache would keep answering with
 /// fields the previous version never filled in.
-const META_REV: u32 = 13;
+const META_REV: u32 = 14;
 
 /// A `breaks` entry as the mod author wrote it: which mod, and under what
 /// version range. `"breaks": {"fabric-api": "<0.144.3+26.1"}` means "needs a
@@ -237,6 +237,16 @@ fn forge_mod_ids(text: &str) -> Vec<String> {
         }
         if let Some(id) = kv.get("modId") {
             push_id(&mut out, id);
+        }
+    }
+    // Forgified Fabric API declares both "fabric" and "fabric-api" here.
+    if text.contains("provides") {
+        if let Ok(manifest) = toml::from_str::<Value>(text) {
+            for entry in manifest["mods"].as_array().into_iter().flatten() {
+                for id in id_list(&entry["provides"], false) {
+                    push_id(&mut out, &id);
+                }
+            }
         }
     }
     out
@@ -1372,6 +1382,70 @@ mod tests {
         assert_eq!(m.mc, "1.21, 1.21.1");
         assert_eq!(m.loader, "fabric");
         assert!(m.icon.starts_with("data:image/png;base64,"));
+    }
+
+    #[test]
+    fn only_the_verified_extra_cloth_copy_is_disabled_after_a_failed_repair() {
+        use sha2::{Digest, Sha512};
+        let dir = tmp(&format!("cloth-repair-{}", std::process::id()));
+        let mods = dir.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let original = "cloth-config-pack.jar";
+        let extra = "cloth-config-added.jar";
+        let manifest = b"[[mods]]\nmodId = 'cloth_config'";
+        for name in [original, extra] {
+            make_jar(&mods.join(name), &[("META-INF/mods.toml", manifest)]);
+        }
+        let bytes = std::fs::read(mods.join(extra)).unwrap();
+        let entry = ContentEntry {
+            kind: "mod".into(),
+            file_name: extra.into(),
+            project_id: "9s6osm5g".into(),
+            sha512: format!("{:x}", Sha512::digest(bytes)),
+            ..Default::default()
+        };
+        std::fs::write(
+            dir.join(CONTENT_MANIFEST),
+            serde_json::to_vec(&[entry]).unwrap(),
+        )
+        .unwrap();
+        let miss = serde_json::json!({"key":"same","ids":["cloth-config2"]});
+        let detect = || extra_cloth_config(&dir, &miss, "same");
+        assert_eq!(detect(), None);
+        let prefs = dir.join("millida-content-prefs.json");
+        let save = |locked: &[&str]| {
+            let data = serde_json::json!({"packOrigin":[content_key("mod", "", original)], "locked":locked});
+            std::fs::write(&prefs, data.to_string()).unwrap();
+        };
+        save(&["mod:9s6osm5g"]);
+        assert_eq!(detect(), None);
+        save(&[]);
+        assert_eq!(detect().as_deref(), Some(extra));
+        assert_eq!(extra_cloth_config(&dir, &miss, "changed"), None);
+        std::fs::write(mods.join(format!("{extra}.disabled")), b"keep").unwrap();
+        assert_eq!(detect(), None);
+        std::fs::remove_file(mods.join(format!("{extra}.disabled"))).unwrap();
+        make_jar(
+            &mods.join(extra),
+            &[(
+                "META-INF/mods.toml",
+                b"[[mods]]\nmodId = 'cloth_config'\nversion = '2'",
+            )],
+        );
+        assert_eq!(detect(), None);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn forge_provides_includes_aliases_but_not_dependencies() {
+        let text = r#"[[mods]]
+modId = "fabric_api"
+provides = ["fabric", "fabric-api", "fabric"]
+[[dependencies.fabric_api]]
+modId = "other"
+provides = ["not-an-alias"]
+"#;
+        assert_eq!(forge_mod_ids(text), ["fabric_api", "fabric", "fabric-api"]);
     }
 
     #[test]

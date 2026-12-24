@@ -312,6 +312,15 @@ async fn deps_step(
                     .find(|p| p.name == profile)
                     .map(|p| p.version)
                     .unwrap_or_default();
+                let first = &problems[0];
+                let reason = if first.kind == "wrong_game" {
+                    format!(
+                        "«{}» требует Minecraft {} (в сборке {})",
+                        first.title, first.need, game_version
+                    )
+                } else {
+                    format!("для «{}» нужна зависимость «{}»", first.title, first.need)
+                };
                 warn_mod_problems(
                     &app,
                     &ModProblemsNotice {
@@ -320,9 +329,7 @@ async fn deps_step(
                         problems,
                     },
                 );
-                return Err(
-                    "Запуск отменён: в сборке есть моды, с которыми игра не запустится".into(),
-                );
+                return Err(format!("Запуск отменён: {reason}"));
             }
             Ok(found.installed.len() as u32)
         }

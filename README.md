@@ -54,7 +54,7 @@ To build release bundles for Windows, macOS and Linux in containers without host
 
 ## Microsoft sign-in
 
-Nyx 0.1.1 uses the public client ID of Prism Launcher by default.
+Nyx uses the public client ID of Prism Launcher by default.
 Microsoft may therefore show Prism Launcher on the consent screen.
 You do not need to install Prism. Enter your password only on the Microsoft website in your browser.
 Set `NYX_MS_CLIENT_ID` at build time or runtime to use your own registration.

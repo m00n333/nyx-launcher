@@ -2179,6 +2179,29 @@ struct LaunchReqs {
     ranges: HashMap<String, String>,
 }
 
+/// Connector exposes Forge ids to Fabric mods under their Fabric names. Apply
+/// its aliases to this launch only, never to the cached jar metadata.
+fn connector_aliases(locals: &mut [LocalMeta], config: &Value) {
+    let aliases = config["globalModAliases"].as_object();
+    for m in locals {
+        let alias = match aliases {
+            Some(map) => map.get(&m.mod_id).and_then(Value::as_str),
+            None => match m.mod_id.as_str() {
+                "cloth_config" => Some("cloth-config2"),
+                "playeranimator" => Some("player-animator"),
+                _ => None,
+            },
+        };
+        if let Some(alias) = alias.filter(|id| !id.is_empty()) {
+            m.provides.push(alias.to_string());
+        }
+        // Connector maps Fabric's hyphens to underscores for Forge mod ids.
+        if m.mod_id == "cloth_config" {
+            m.provides.push("cloth-config".into());
+        }
+    }
+}
+
 /// The build's enabled mods and what they require that nothing answers for. None for a build that
 /// loads no mods.
 async fn launch_requirements(profile: &str) -> Option<LaunchReqs> {
@@ -2197,11 +2220,18 @@ async fn launch_requirements(profile: &str) -> Option<LaunchReqs> {
         .chain(ctx.bridge.iter().cloned())
         .collect();
     let enabled = enabled_mod_files(profile);
-    let locals: Vec<LocalMeta> = scan_mods(profile)
+    let mut locals: Vec<LocalMeta> = scan_mods(profile)
         .await
         .into_iter()
         .filter(|m| enabled.contains(&m.file_name))
         .collect();
+    if !ctx.bridge.is_empty() {
+        let config = std::fs::read(profile_dir(profile).join("config/connector.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or(Value::Null);
+        connector_aliases(&mut locals, &config);
+    }
     let missing = launch_missing(&locals, &runs, &ctx.loader_id, loader_version.as_deref());
     let files = locals
         .iter()
@@ -2246,7 +2276,24 @@ pub(crate) async fn missing_launch_deps(profile: &str) -> u32 {
 /// left as shipped.
 pub(crate) async fn settle_launch_deps(app: &AppHandle, profile: &str) -> LaunchDeps {
     let mut out = LaunchDeps::default();
-    let key = folder_key(profile);
+    let mut key = folder_key(profile);
+    let dir = profile_dir(profile);
+    let miss_path = dir.join(LAUNCH_DEPS_MISS_FILE);
+    let record: Value = std::fs::read(&miss_path)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or(Value::Null);
+    if record["key"].as_str() == Some(&key) && fabric_bridge_installed(profile) {
+        if let Some(extra) = extra_cloth_config(&dir, &record, &key) {
+            if toggle_content(profile, "mod", &extra, false).is_ok() {
+                warn(
+                    app,
+                    &format!("Отключена лишняя копия Cloth Config: {extra}"),
+                );
+                key = folder_key(profile);
+            }
+        }
+    }
     if known_complete(profile, &key) {
         return out;
     }
@@ -2305,11 +2352,6 @@ pub(crate) async fn settle_launch_deps(app: &AppHandle, profile: &str) -> Launch
         );
         return out;
     }
-    let miss_path = profile_dir(profile).join(LAUNCH_DEPS_MISS_FILE);
-    let record: Value = std::fs::read(&miss_path)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or(Value::Null);
     let known = known_misses(&record, &key, now_secs());
     let wanted_back = |id: &str| restore.iter().any(|(r, _)| r.eq_ignore_ascii_case(id));
     let todo: Vec<(String, String)> = missing
@@ -3019,6 +3061,63 @@ mod tests {
                 "{b} against {a}: the order must hold both ways. {why}"
             );
         }
+    }
+
+    #[test]
+    fn connector_recognizes_installed_forge_ports_at_launch() {
+        let mut consumer = declared_jar(
+            "client.jar",
+            "client",
+            "1",
+            &[
+                "fabric",
+                "fabric-api",
+                "cloth-config2",
+                "cloth-config",
+                "other",
+            ],
+            &[],
+        );
+        let mut api = declared_jar("api.jar", "fabric_api", "0.92", &[], &[]);
+        api.provides = vec!["fabric".into(), "fabric-api".into()];
+        let mut cloth = declared_jar("cloth.jar", "cloth_config", "11", &[], &[]);
+        for loader in ["forge", "neoforge"] {
+            let runs = vec![loader.to_string(), "fabric".into()];
+            api.loader = loader.into();
+            cloth.loader = loader.into();
+            let missing = |mods: &[LocalMeta]| {
+                let mut mods = mods.to_vec();
+                connector_aliases(&mut mods, &Value::Null);
+                launch_missing(&mods, &runs, loader, None)
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                missing(&[consumer.clone(), api.clone(), cloth.clone()]),
+                ["other"]
+            );
+            assert_eq!(
+                missing(&[consumer.clone(), cloth.clone()]),
+                ["fabric", "fabric-api", "other"]
+            );
+            assert_eq!(
+                missing(&[consumer.clone(), api.clone()]),
+                ["cloth-config2", "cloth-config", "other"]
+            );
+        }
+        consumer.requires = vec!["cloth-config2".into()];
+        let mut mods = [consumer, cloth];
+        connector_aliases(
+            &mut mods,
+            &serde_json::json!({"globalModAliases":{"cloth_config":"custom-id"}}),
+        );
+        assert!(mods[1].provides.iter().any(|s| s == "custom-id"));
+        assert!(!mods[1].provides.iter().any(|s| s == "cloth-config2"));
+        assert_eq!(
+            launch_missing(&mods, &["fabric".into()], "fabric", None).len(),
+            1
+        );
     }
 
     /// The launch looks for exactly what the enabled mods require and nothing in the build answers
