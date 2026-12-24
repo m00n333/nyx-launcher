@@ -22,7 +22,25 @@ Create instances, install mods and manage game versions. Nyx has no built-in sto
 
 Choose a package from this repository's Releases and verify it against `SHA256SUMS.txt`.
 Use x64 on Windows, Intel or Apple Silicon on macOS, and DEB, RPM or AppImage on x86_64 Linux.
-On Arch Linux, run `./build-pacman.sh` to build a local package. Updates are manual.
+
+### Arch Linux x86_64
+
+To install or update to `0.1.0-4`, paste the entire block into Bash.
+It downloads the package from GitHub Releases and verifies SHA-256 before running pacman.
+The package has no PGP signature. The temporary file is removed after installation.
+
+```bash
+(
+  set -e
+  pkg=$(mktemp --suffix=.pkg.tar.zst)
+  trap 'rm -f -- "$pkg"' EXIT
+  curl -fL https://github.com/m00n333/nyx-launcher/releases/download/v0.1.0/nyx-launcher-0.1.0-4-x86_64.pkg.tar.zst -o "$pkg"
+  echo "8f430d4ce08e22e22dbf35f69d8db5b8bf094d8574ca46fd13a9d932ee95842b  $pkg" | sha256sum -c -
+  sudo pacman -U "$pkg"
+)
+```
+
+Updates are manual. To build the package from source, run `./build-pacman.sh`.
 
 ## Build
 
