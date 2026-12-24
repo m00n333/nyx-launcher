@@ -51,9 +51,9 @@ enum RestoreFrom {
     Catalog,
 }
 
-/// Downloads go through Millida mirrors, so the final host legitimately differs
-/// from the recorded one: the recorded hash, not the host, is what proves the
-/// bytes are the catalogue's file. Without a hash nothing is restored.
+/// A CDN redirect can change the final host. Verify the downloaded bytes
+/// against the catalog hash before restoring a file. Skip entries without
+/// a hash even when the source host is trusted.
 const FILE_HOSTS: [&str; 5] = [
     "cdn.modrinth.com",
     "api.modrinth.com",

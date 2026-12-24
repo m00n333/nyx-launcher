@@ -47,8 +47,8 @@ const FORGE_KITS: &[Kit] = &[
 const SHADER_PACKS: &[&str] = &["makeup-ultra-fast-shaders", "complementary-reimagined"];
 
 /// The "Epic" graphics preset asks for the full-looking packs instead, and only
-/// on a discrete card (see `presets.rs`). Both are in the Millida catalogue
-/// with a stated licence and are downloaded from Modrinth, never re-hosted.
+/// on a discrete card (see `presets.rs`). Download both packs directly
+/// from Modrinth using the project slugs below.
 pub(super) const EPIC_SHADER_PACKS: &[&str] = &["complementary-reimagined", "bsl-shaders"];
 
 fn kits(loader: &str) -> &'static [Kit] {

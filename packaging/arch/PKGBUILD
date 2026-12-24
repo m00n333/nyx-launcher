@@ -6,8 +6,8 @@
 # или вручную из packaging/arch: makepkg -sf
 
 pkgname=nyx-launcher
-pkgver=0.1.0
-pkgrel=4
+pkgver=0.1.1
+pkgrel=1
 pkgdesc="Автономный лаунчер Minecraft Nyx Launcher"
 replaces=('nodra-launcher')
 conflicts=('nodra-launcher')

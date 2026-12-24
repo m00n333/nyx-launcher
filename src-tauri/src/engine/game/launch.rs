@@ -1,6 +1,6 @@
 // Game launch: builds the Java command line, starts the process, watches it and analyzes crashes.
-// Almost no network here: only the mod token and the paid modpack key from the Millida API, and the data of
-// the Millida skin server if that account is selected. Writes the launch log and crash snapshots to the modpack folder.
+// The selected account determines which session and skin metadata the game receives.
+// Launch logs and crash snapshots are written to the instance folder.
 use super::gameserver::track_server_hop;
 use super::pipeline::AuthSource;
 use crate::engine::*;
@@ -1984,7 +1984,7 @@ pub async fn install_and_launch_in(
 }
 
 /// Play for the account the window named: its session is issued next to the install instead of
-/// before it (the Millida session alone could take up to 12 s).
+/// before it so that network delays do not block installation.
 pub async fn launch_with_account(
     app: AppHandle,
     version_id: String,

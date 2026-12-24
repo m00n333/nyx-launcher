@@ -1,4 +1,4 @@
-// List of content modules: mods, resource packs, modpacks and catalogs (Modrinth, CurseForge, Millida), jar checks, the Millida mod.
+// Mods, resource packs, modpacks, Modrinth and CurseForge catalogs, and jar checks.
 mod curseforge;
 #[cfg(test)]
 mod defender;

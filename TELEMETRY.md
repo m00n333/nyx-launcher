@@ -4,7 +4,7 @@ Russian version: [TELEMETRY.ru.md](TELEMETRY.ru.md)
 
 **Nyx Launcher does not send telemetry.**
 
-This fork has no analytics, crash-report upload, usage-statistics or live-online endpoints. It does not send launch events, hardware information, click tracking, install identifiers or uninstall reports to any server. The upstream Millida telemetry service is not contacted.
+The launcher does not collect usage statistics or upload crash reports, hardware details, click histories or installation identifiers.
 
 Launcher logs and crash reports stay on your computer in the game instance folder (`logs/`, `crash-reports/`). Log redaction helpers are kept for local crash analysis and for any log text you choose to share yourself.
 

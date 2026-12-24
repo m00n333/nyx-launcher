@@ -784,7 +784,7 @@ mod tests {
         assert_eq!(absent_action(false, true, true), Absent::Skip);
     }
 
-    /// build folder state -> whether the launcher may put its skin mod (the Millida mod included) into it
+    /// Whether the current build allows the launcher to install a skin mod.
     #[test]
     fn the_build_skin_switch_is_read_from_the_settings_and_the_marker() {
         let root =

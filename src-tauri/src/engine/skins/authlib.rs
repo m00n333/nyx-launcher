@@ -1,4 +1,4 @@
-// authlib-injector agent: a small jar attached to the game with the -javaagent flag. It points login and skins to the Millida server.
+// The authlib-injector Java agent handles login and skins for a configured Yggdrasil server.
 // Downloaded from the project's GitHub release (pinned version and sha256) and put into agents/ in the launcher data. It is loaded only after the sha256 check.
 use crate::engine::game::{ansi_readable_as_is, managed_runtime_home};
 use crate::engine::*;
@@ -684,8 +684,8 @@ mod pin_tests {
 
 /// The skin server's description is reused this long without asking the server at all.
 const YGG_FRESH: Duration = Duration::from_secs(10 * 60);
-/// With an older copy on disk a launch waits this long for the live answer (it used to be 30 s
-/// times three tries, on every launch with a Millida account).
+/// With a cached response, wait briefly for the selected server before
+/// falling back to the cached metadata.
 const YGG_WAIT: Duration = Duration::from_secs(3);
 /// With no copy at all a launch gives the server this long and then starts offline without the
 /// agent, as when there is no server; a late answer still becomes the copy for the next launch.
@@ -698,7 +698,7 @@ fn yggdrasil_copy_path(url: &str) -> PathBuf {
         .join(format!("yggdrasil-{}.json", &tag[..16]))
 }
 
-/// What the Millida skin server says about itself (public key, skin domains), which the launcher
+/// Metadata from the selected skin server (public key and domains), which the launcher
 /// hands to the agent so the game does not fetch it at start. One GET to the server given in
 /// `url`; no token and no account data. A copy on disk makes the launch independent of how the
 /// server feels today: a fresh copy is used as is, an older one gives the server three seconds.

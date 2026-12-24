@@ -522,7 +522,7 @@ fn count_mods(game: &Path) -> u32 {
         .unwrap_or(0)
 }
 
-/// Builds of Prism, MultiMC and Modrinth App that can move into Millida whole,
+/// Builds of Prism, MultiMC and Modrinth App that can move into Nyx whole,
 /// with what each one weighs: the disk scan plus folders the player pointed at.
 pub fn plan_moves() -> Vec<MoveCandidate> {
     let mut found: Vec<FoundInstance> = scan_imports().into_iter().filter(|f| f.movable).collect();
@@ -601,9 +601,9 @@ fn copy_game(
     })
 }
 
-/// Takes a copy of a Prism, MultiMC or Modrinth App build into Millida. The
+/// Takes a copy of a Prism, MultiMC or Modrinth App build into Nyx. The
 /// build in the other launcher is never renamed, changed or removed: it is
-/// the player's data in a program Millida does not own.
+/// the player's data in a program Nyx does not own.
 pub fn move_instance(path: String) -> Result<MoveOutcome, String> {
     let dir = PathBuf::from(&path);
     if !is_vouched(&dir) {
@@ -825,7 +825,7 @@ mod tests {
         }
     }
 
-    /// The launcher is what Millida may ask to quit; anything else that holds the build is the game.
+    /// The launcher is what Nyx may ask to quit; anything else that holds the build is the game.
     #[test]
     fn blocker_tells_launcher_from_game() {
         let cases = [
@@ -1014,7 +1014,7 @@ mod tests {
             assert_eq!(
                 manifest_of(&dst).unwrap(),
                 manifest_of(&game).unwrap(),
-                "keep={keep}: every file of the build is in Millida"
+                "keep={keep}: every file of the build is in Nyx"
             );
             assert!(
                 !sibling(&dst, "moving").exists(),
@@ -1025,7 +1025,7 @@ mod tests {
             assert_eq!(
                 dst.join("saves/w/level.dat").is_file(),
                 keep,
-                "keep={keep}: only a kept copy stays in Millida"
+                "keep={keep}: only a kept copy stays in Nyx"
             );
             assert_eq!(
                 manifest_of(&instance).unwrap(),

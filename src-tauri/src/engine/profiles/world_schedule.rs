@@ -1,5 +1,5 @@
 // Scheduled world backups of a build: after the game exits, or once a day or a week. Zips go into the same
-// backups folder as the player's own; only the automatic ones are rotated. Optional upload to the Millida cloud.
+// backups folder as the player's own. Only the automatic ones are rotated.
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -46,7 +46,7 @@ impl AutoBackupMode {
 pub struct WorldAutoBackup {
     pub mode: AutoBackupMode,
     pub keep: u32,
-    /// Also upload each automatic backup to the Millida cloud (PLUS).
+    /// Retained for compatibility with older schedules. Backups stay local.
     pub cloud: bool,
 }
 

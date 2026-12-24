@@ -1,6 +1,6 @@
 // Microsoft login in the system browser: the user types the password only on the Microsoft page.
 // The browser comes back to a loopback address of this process, then the chain Xbox Live, XSTS,
-// Minecraft Services runs. All these hosts belong to Microsoft/Mojang. No Millida servers here.
+// Minecraft Services runs. All these hosts belong to Microsoft/Mojang.
 use crate::engine::*;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use serde_json::Value;
@@ -10,9 +10,8 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// Public desktop application id used by open-source Minecraft launchers for
-/// the Microsoft/Xbox Live flow. Own builds can replace it with their own
-/// registration through NYX_MS_CLIENT_ID.
+/// Prism Launcher public client ID for Microsoft sign-in. The requests go
+/// directly to Microsoft. NYX_MS_CLIENT_ID overrides this registration.
 const PUBLIC_MS_CLIENT_ID: &str = "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb";
 const BROWSER_FLOW_TTL: Duration = Duration::from_secs(15 * 60);
 

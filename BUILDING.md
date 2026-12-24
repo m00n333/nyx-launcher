@@ -82,8 +82,7 @@ To run it straight from the source without installing: `bun run tauri dev`.
 Nyx Launcher has no built-in self-updater. A locally built bundle stays at the version in
 [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json). To use your own Azure application
 registration for Microsoft sign-in, set `NYX_MS_CLIENT_ID` at build time or in the environment
-(the legacy `ADEQUATE_MS_CLIENT_ID` name is still accepted as a fallback); without either a public
-client ID is used.
+(the legacy `ADEQUATE_MS_CLIENT_ID` name is still accepted as a fallback); otherwise Nyx uses the public client ID of Prism Launcher.
 
 ## Building in containers
 
@@ -106,9 +105,9 @@ The `./update-launcher.sh` script also installs the package with pacman.
 
 ## Checking release assets
 
-From the repository root, run `python3 scripts/check-release.py --tag v0.1.0 --input installers --output installers/v0.1.0`.
+From the repository root, run `python3 scripts/check-release.py --tag v0.1.1 --input installers --output installers/v0.1.1`.
 Use the current version and a new output directory. Verify the copies with
-`(cd installers/v0.1.0 && sha256sum --check SHA256SUMS.txt)`.
+`(cd installers/v0.1.1 && sha256sum --check SHA256SUMS.txt)`.
 
 Add `--arch` only when the input directory contains an isolated x86_64 Arch build.
 Before publishing, check the paths embedded in the binary and inspect `.BUILDINFO`. A local build may expose the username and installed software.

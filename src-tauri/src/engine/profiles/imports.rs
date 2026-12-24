@@ -1,6 +1,6 @@
 // Search and import of modpacks from other launchers (Prism, MultiMC, Modrinth App, TLauncher, plain .minecraft). Looks in their folders and on other disks
 // three levels deep, and only reads folder names and version.json. Accounts and tokens of other launchers are not read.
-// Only a path the launcher found itself or the player picked in a dialog is copied into the Millida folder.
+// Only a path the launcher found itself or the player picked in a dialog is copied into the Nyx folder.
 use crate::engine::*;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ pub struct FoundInstance {
     pub loader: String,
     pub path: String,
     pub source: String,
-    /// The instance lives in its own folder of a launcher Millida can take it
+    /// The instance lives in its own folder of a launcher Nyx can take it
     /// from whole (see `move_source_kind`), not in a shared .minecraft.
     pub movable: bool,
 }
@@ -1107,7 +1107,7 @@ const SHARED_ROOT_KEPT: [&str; 13] = [
 ];
 
 /// The launcher's own part of a shared .minecraft or of a version folder:
-/// the game, its libraries and runtimes, which Millida downloads itself, and
+/// the game, its libraries and runtimes, which Nyx downloads itself, and
 /// `home/` of Legacy Launcher, where every entry is a build found separately.
 const LAUNCHER_OWNED: [&str; 16] = [
     "versions",
@@ -1389,7 +1389,7 @@ fn copy_game_files_with(
     })
 }
 
-/// Per-instance settings of Prism and MultiMC that Millida has a place for:
+/// Per-instance settings of Prism and MultiMC that Nyx has a place for:
 /// memory, Java arguments and window size. Each counts only when the instance
 /// overrides the launcher-wide value, as it does in Prism itself.
 #[derive(Default, Debug, PartialEq)]

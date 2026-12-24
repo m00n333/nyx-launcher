@@ -1,4 +1,4 @@
-// Direct-only routing. The fork talks to Modrinth, Mojang, the loaders and Java
+// Direct-only routing. Nyx talks to Modrinth, Mojang, the loaders and Java
 // vendors directly; there is no launcher-operated mirror or proxy in between.
 
 /// Marker `net_err` puts on transport failures (no connection, timeout, reset).

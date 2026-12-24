@@ -46,7 +46,7 @@ pub(crate) fn archive_path(
     dir.join(format!("{}-j{java_major}.jsa", &key[..16]))
 }
 
-/// A Java agent in the launch (authlib-injector for Millida skins) makes the JVM refuse to write the
+/// A Java agent such as authlib-injector makes the JVM refuse to write the
 /// archive unless the diagnostic `AllowArchivingWithJavaAgent` is on: the game dies before its window.
 pub(crate) fn blocked_by_agent(args: &[String]) -> bool {
     args.iter().any(|a| {

@@ -2,7 +2,7 @@
 
 Russian version: [SAFETY.ru.md](SAFETY.ru.md)
 
-> **Fork note:** Nyx Launcher is an independent fork of Millida Launcher (GPL-3.0-only). Millida-specific accounts, store, catalog, social features, telemetry, auto-updates and remote media have been removed. Nyx Launcher has no built-in auto-updater; use GitHub Releases in this repository or build from source.
+> Nyx Launcher is an independent Minecraft launcher. To update, download a new version from Releases or build it from source.
 
 ## In short
 
@@ -23,7 +23,7 @@ Everything is visible in the code. Intercept the traffic and compare it with thi
 | Shaders and simple textures of the graphics levels | Modrinth, from fixed lists in [shaders.rs](src-tauri/src/engine/game/shaders.rs) and [presets.rs](src-tauri/src/engine/game/presets.rs) | hash of every file |
 | The IP address of a host, when the system DNS cannot find it | the host name is asked over HTTPS from public DNS: Cloudflare `1.1.1.1`, Google `8.8.8.8`, Yandex `77.88.8.8`. Only after the system resolver failed or stayed silent. Nothing but the host name is sent | the connection still checks the site's certificate ([doh.rs](src-tauri/src/engine/core/doh.rs)) |
 
-Where a site is reachable, the launcher connects directly. There is no Millida proxy or CDN involved.
+The launcher connects directly to the listed services where available.
 
 ## How the launcher handles account data
 

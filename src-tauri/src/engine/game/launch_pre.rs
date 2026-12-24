@@ -124,7 +124,7 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    /// The standalone fork never asks the Millida API: only a real third-party
+    /// Only an explicitly configured third-party
     /// Yggdrasil skin server survives in the plan.
     #[test]
     fn the_plan_starts_only_a_real_skin_server() {

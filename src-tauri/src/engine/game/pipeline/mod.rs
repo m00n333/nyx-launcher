@@ -198,7 +198,7 @@ struct ModsAsk {
 }
 
 /// Housekeeping of the build before the game reads it: a broken Forge mod that is
-/// in the build twice. No Millida content is placed into the build.
+/// in the build twice.
 async fn mods_step(app: AppHandle, ask: ModsAsk, access: Node<()>) -> Result<Arc<ModsOut>, String> {
     let ModsAsk {
         profile,

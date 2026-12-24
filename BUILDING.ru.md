@@ -81,7 +81,7 @@ bun run tauri build
 
 Встроенного автообновления у Nyx Launcher нет. Локально собранная сборка остаётся на версии из
 [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json). Чтобы использовать своё приложение Microsoft Entra ID (Azure)
-для входа, задай `NYX_MS_CLIENT_ID` при сборке или в окружении (старое имя `ADEQUATE_MS_CLIENT_ID` всё ещё принимается как запасной вариант); без них используется публичный client ID.
+для входа, задай `NYX_MS_CLIENT_ID` при сборке или в окружении (старое имя `ADEQUATE_MS_CLIENT_ID` всё ещё принимается как запасной вариант); без них используется публичный client ID Prism Launcher.
 
 ## Сборка в контейнерах
 
@@ -104,9 +104,9 @@ bun run tauri build
 
 ## Проверка файлов релиза
 
-Из корня проекта запусти `python3 scripts/check-release.py --tag v0.1.0 --input installers --output installers/v0.1.0`.
+Из корня проекта запусти `python3 scripts/check-release.py --tag v0.1.1 --input installers --output installers/v0.1.1`.
 Укажи текущую версию и новый выходной каталог. Проверь копии командой
-`(cd installers/v0.1.0 && sha256sum --check SHA256SUMS.txt)`.
+`(cd installers/v0.1.1 && sha256sum --check SHA256SUMS.txt)`.
 
 Для Arch добавь `--arch`, только если в каталоге `--input` лежит пакет x86_64 из изолированной сборки.
 Перед публикацией проверь пути в бинарнике и содержимое `.BUILDINFO`. Локальная сборка может раскрыть имя пользователя и список установленных программ.

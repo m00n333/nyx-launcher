@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { activeInstalls, cancelInstall, MODRINTH_PAGE_SIZE, onEvent, type Account, type InstallJobProgress } from './api'
 import { IconChevronLeft, IconChevronRight, IconX } from './icons'
 import { useAccountFace } from './skinFace'
@@ -316,6 +316,17 @@ export function useInstallJobs() {
   return jobs
 }
 
+export function ProgressBar({ percent, large = false }: { percent: number; large?: boolean }) {
+  const height = large ? 10 : 6
+  const value = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0
+  return (
+    <svg className="bar" height={height} aria-hidden="true">
+      <rect width="100%" height={height} rx={height / 2} />
+      <rect className="bar-fill" width={`${value}%`} height={height} rx={height / 2} />
+    </svg>
+  )
+}
+
 export function InstallJobsBar({ jobs }: { jobs: Record<string, InstallJobProgress> }) {
   const list = Object.values(jobs)
   if (!list.length) return null
@@ -336,12 +347,7 @@ export function InstallJobsBar({ jobs }: { jobs: Record<string, InstallJobProgre
               {t('Отмена')}
             </button>
           </div>
-          <div className="bar">
-            <div
-              className="bar-fill"
-              style={{ '--progress': Math.max(0, Math.min(100, j.pct)) / 100 } as CSSProperties}
-            />
-          </div>
+          <ProgressBar percent={j.pct} />
           <div className="job-msg">{j.msg}</div>
         </div>
       ))}

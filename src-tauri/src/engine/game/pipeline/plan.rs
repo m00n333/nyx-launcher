@@ -536,7 +536,7 @@ pub(crate) fn jvm_args(i: &ArgsInput<'_>) -> Vec<String> {
     args
 }
 
-/// The game process gets no Millida environment: no token, no telemetry flag, no account link.
+/// Do not expose launcher session tokens or account links to the game process.
 pub(crate) fn game_env() -> Vec<(&'static str, String)> {
     Vec::new()
 }

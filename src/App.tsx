@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   accountsLoad,
   accountsSync,
@@ -19,7 +19,7 @@ import {
   type LaunchProgress,
   type Profile,
 } from './api'
-import { AccountAvatar, InstallJobsBar, Modal, Spinner, ToastHost, toast, useInstallJobs } from './ui'
+import { AccountAvatar, InstallJobsBar, Modal, ProgressBar, Spinner, ToastHost, toast, useInstallJobs } from './ui'
 import {
   IconAccounts,
   IconBuilds,
@@ -529,12 +529,7 @@ export default function App() {
               <div className="launch-profile">{launch.profile}</div>
               <div className="launch-msg">{launch.msg || t('Подготовка…')}</div>
             </div>
-            <div className="bar bar-lg">
-              <div
-                className="bar-fill"
-                style={{ '--progress': Math.max(0, Math.min(100, launch.pct)) / 100 } as CSSProperties}
-              />
-            </div>
+            <ProgressBar percent={launch.pct} large />
             <div className="launch-stage">
               {launch.running && <Spinner />}
               <span className="launch-stage-name">{launch.stage}</span>

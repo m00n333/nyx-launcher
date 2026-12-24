@@ -1,6 +1,6 @@
 # Millida trademarks and brand
 
-> **Fork note:** Nyx Launcher is an independent fork distributed under its own name and bundle identifier (`ru.adequate.launcher`). It does not use Millida names, logos, domains or services. The policy below is retained from upstream for attribution and describes the Millida marks, which remain the property of their owners. Fork builds use `NYX_MS_CLIENT_ID` for their own Microsoft sign-in registration; Millida keys, endpoints and client IDs must not be used.
+> Nyx Launcher is an independent Minecraft launcher. The following policy is retained from the original rights holder and applies to the marks and materials listed below.
 
 Russian version: [TRADEMARK.ru.md](TRADEMARK.ru.md)
 
