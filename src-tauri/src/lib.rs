@@ -388,6 +388,8 @@ pub fn run() {
             tray::show_main(app);
         }))
         .plugin(navguard::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(commands::launcher_update::Pending::default())
         // Запуск вместе с системой (06.10.2026): лаунчер живёт в трее, и
         // напоминания о сундуке и серии есть кому показать.
         // Autostart with the system. The user turns it on with a switch in settings.
@@ -561,6 +563,9 @@ pub fn run() {
             commands::profiles::set_profile_java_major,
             commands::profiles::set_profile_loader,
             commands::profiles::update_modpack,
+            commands::launcher_update::check_launcher_update,
+            commands::launcher_update::download_launcher_update,
+            commands::launcher_update::install_launcher_update,
             commands::system::app_version,
             commands::system::autostart_set,
             commands::system::autostart_state,

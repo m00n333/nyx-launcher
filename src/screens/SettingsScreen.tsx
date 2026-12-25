@@ -27,6 +27,7 @@ import {
 import { Empty, ErrorBox, Modal, PageHead, Spinner, toast } from '../ui'
 import { IconCheck, IconDownload, IconFolder, IconRefresh, IconTrash } from '../icons'
 import { AppIconSection } from './AppIconSection'
+import { UpdateSection, type LauncherUpdate } from './LauncherUpdate'
 import { LanguageSection } from './LanguageSection'
 import { t } from '../i18n'
 
@@ -34,7 +35,7 @@ const AppearanceSection = lazy(() =>
   import('./AppearanceSection').then((m) => ({ default: m.AppearanceSection })),
 )
 
-export function SettingsScreen({ ctx }: { ctx: AppCtx }) {
+export function SettingsScreen({ ctx, update }: { ctx: AppCtx; update: LauncherUpdate }) {
   const [dir, setDir] = useState('')
   const [cache, setCache] = useState<number | null>(null)
   const [version, setVersion] = useState('')
@@ -112,31 +113,7 @@ export function SettingsScreen({ ctx }: { ctx: AppCtx }) {
 
       <AppIconSection />
 
-      <section className="section settings-panel">
-        <h2>{t('Обновления')}</h2>
-        <p className="section-hint">{t('Автоматическая загрузка новых версий лаунчера с GitHub. Функция пока в разработке.')}</p>
-        <div className="cache-readout">
-          <span className="cache-label">{t('Текущая версия')}</span>
-          <span className="cache-value mono">{version || '…'}</span>
-        </div>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={false}
-            onChange={() => toast(t('Автообновление пока в разработке'), 'info')}
-          />
-          <span>
-            <span className="check-title">{t('Автообновление')}</span>
-            <span className="check-hint">{t('В разработке: лаунчер сам обновлялся бы до последней версии на GitHub.')}</span>
-          </span>
-        </label>
-        <div className="row gap wrap">
-          <button className="btn btn-sm" onClick={() => toast(t('Обновление пока в разработке'), 'info')}>
-            <IconRefresh size={16} />
-            {t('Обновить')}
-          </button>
-        </div>
-      </section>
+      <UpdateSection update={update} current={version} />
 
       <section className="section settings-panel">
         <h2>{t('Папка игры')}</h2>

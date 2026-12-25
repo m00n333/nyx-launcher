@@ -2,6 +2,7 @@
 pub mod accounts;
 pub mod content;
 pub mod launch;
+pub mod launcher_update;
 pub mod profiles;
 pub mod system;
 

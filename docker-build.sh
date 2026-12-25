@@ -61,6 +61,8 @@ run_container() {
   local -a args=(
     run --rm
     --volume "$ROOT:/workspace"
+    # Keep local Git metadata and the offline updater key out of build containers.
+    --tmpfs /workspace/.git:ro
     --volume "$CACHE_ROOT/cargo:/cache/cargo"
     --volume "$CACHE_ROOT/bun:/cache/bun"
     --volume "$CACHE_ROOT/home:/cache/home"

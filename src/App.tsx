@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   accountsLoad,
   accountsSync,
@@ -42,7 +42,7 @@ import { AccountsScreen } from './screens/AccountsScreen'
 import { SkinsScreen } from './screens/SkinsScreen'
 import { WorldsScreen } from './screens/WorldsScreen'
 import { ServersScreen } from './screens/ServersScreen'
-import { SettingsScreen } from './screens/SettingsScreen'
+import { UpdatePrompt, useLauncherUpdate } from './screens/LauncherUpdate'
 import { WelcomeModal } from './screens/WelcomeModal'
 import { t, useLocale } from './i18n'
 
@@ -146,6 +146,8 @@ export interface AppCtx {
   openContent: (kind?: ContentKind) => void
 }
 
+const SettingsScreen = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('builds')
   const [contentRequest, setContentRequest] = useState<{ id: number; kind: ContentKind } | null>(null)
@@ -161,6 +163,7 @@ export default function App() {
   const [welcomeOpen, setWelcomeOpen] = useState(welcomePending)
   const locale = useLocale()
   const jobs = useInstallJobs()
+  const update = useLauncherUpdate(welcomeOpen || paletteOpen || !!launch || running.length > 0 || Object.keys(jobs).length > 0)
 
   const finishWelcome = useCallback(() => {
     try {
@@ -511,11 +514,12 @@ export default function App() {
           {tab === 'skins' && <SkinsScreen ctx={ctx} />}
           {tab === 'worlds' && <WorldsScreen ctx={ctx} />}
           {tab === 'servers' && <ServersScreen ctx={ctx} />}
-          {tab === 'settings' && <SettingsScreen ctx={ctx} />}
+          {tab === 'settings' && <Suspense fallback={<Spinner />}><SettingsScreen ctx={ctx} update={update} /></Suspense>}
         </div>
       </main>
       <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
       <InstallJobsBar jobs={jobs} />
+      <UpdatePrompt update={update} />
       {launch && (
         <Modal
           title={t('Запуск сборки')}

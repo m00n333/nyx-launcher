@@ -80,6 +80,7 @@ jobs:
             artifact: nyx-macos
             files: |
               installers/Nyx Launcher*.dmg
+              installers/Nyx Launcher*.app.tar.gz
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -121,11 +122,12 @@ jobs:
           python3 scripts/check-release.py --tag "$GITHUB_REF_NAME" --input artifacts --output assets
           (cd assets && sha256sum --check SHA256SUMS.txt)
 
-      - name: Publish release
+      # The signing key stays offline. An unsigned build must not replace latest.json.
+      - name: Prepare draft for offline signing
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" assets/* --verify-tag \
+          gh release create "$GITHUB_REF_NAME" assets/* --draft --verify-tag \
             --title "Nyx Launcher $GITHUB_REF_NAME" \
             --generate-notes

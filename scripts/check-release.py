@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tomllib
 
 
@@ -35,13 +36,46 @@ def release_version():
     return version, fields["pkgrel"]
 
 
+def sign_updates(output, version, revision, key):
+    require(revision == "1", "Publish a new semantic version for each Arch update")
+    targets = {
+        "linux-x86_64-arch": f"nyx-launcher-{version}-1-x86_64.pkg.tar.zst",
+        "linux-x86_64-deb": f"Nyx-Launcher_{version}_amd64.deb",
+        "linux-x86_64-rpm": f"Nyx-Launcher-{version}-1.x86_64.rpm",
+        "linux-x86_64-appimage": f"Nyx-Launcher_{version}_amd64.AppImage",
+        "windows-x86_64": f"Nyx-Launcher_{version}_x64-setup.exe",
+        "darwin-x86_64": f"Nyx-Launcher_{version}_x64.app.tar.gz",
+        "darwin-aarch64": f"Nyx-Launcher_{version}_aarch64.app.tar.gz",
+    }
+    platforms = {}
+    for target, name in targets.items():
+        path = output / name
+        subprocess.run(["npm", "exec", "--offline", "--yes", "--package=@tauri-apps/cli@2.13.1",
+                        "--", "tauri", "signer", "sign", "--app-version", version,
+                        "--private-key-path", str(key.resolve()), str(path)],
+                       check=True, stdout=subprocess.DEVNULL)
+        sidecar = path.with_name(name + ".sig")
+        platforms[target] = {
+            "signature": sidecar.read_text(encoding="ascii").strip(),
+            "url": f"https://github.com/m00n333/nyx-launcher/releases/download/v{version}/{name}",
+        }
+        sidecar.unlink()
+    manifest = output / "latest.json"
+    manifest.write_text(json.dumps({"version": version, "platforms": platforms}, indent=2) + "\n", encoding="utf-8")
+    with (output / "SHA256SUMS.txt").open("a", encoding="utf-8", newline="\n") as checksums:
+        print(f"{hashlib.sha256(manifest.read_bytes()).hexdigest()}  latest.json", file=checksums)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag")
     parser.add_argument("--input", type=Path, default=Path("installers"))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--arch", action="store_true", help="Include the x86_64 Arch package from --input")
+    parser.add_argument("--sign-key", type=Path, help="Create signed latest.json for all official packages")
     args = parser.parse_args()
+    if args.sign_key:
+        require(args.sign_key.is_file() and args.arch and args.output, "Signing needs a key file, --arch and --output")
     version, revision = release_version()
     if args.tag is not None:
         require(args.tag == f"v{version}", f"Expected tag v{version}")
@@ -56,6 +90,8 @@ def main():
     files.append(args.input / f"Nyx Launcher-{version}-1.x86_64.rpm")
     if args.arch:
         files.append(args.input / f"nyx-launcher-{version}-{revision}-x86_64.pkg.tar.zst")
+    if args.sign_key:
+        files.extend(args.input / f"{prefix}_{arch}.app.tar.gz" for arch in ("x64", "aarch64"))
     for path in files:
         require(path.is_file() and not path.is_symlink() and path.stat().st_size > 0,
                 f"Missing or invalid package: {path}")
@@ -68,6 +104,8 @@ def main():
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
             print(f"{digest}  {target.name}", file=checksums)
             print(target)
+    if args.sign_key:
+        sign_updates(args.output, version, revision, args.sign_key)
 
 
 if __name__ == "__main__":

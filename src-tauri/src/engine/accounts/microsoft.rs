@@ -13,6 +13,18 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 /// Prism Launcher public client ID for Microsoft sign-in. The requests go
 /// directly to Microsoft. NYX_MS_CLIENT_ID overrides this registration.
 const PUBLIC_MS_CLIENT_ID: &str = "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb";
+// Public registration for Nyx. Opt in for testing until Minecraft Services
+// approves it. A client ID is public and never acts as a client secret.
+const NYX_CLIENT_ID: &str = "6e068304-87c0-45b3-abfa-7907d28f23dd";
+
+fn configured_client(value: &str) -> String {
+    if value.eq_ignore_ascii_case("nyx") {
+        NYX_CLIENT_ID.to_string()
+    } else {
+        value.to_string()
+    }
+}
+
 const BROWSER_FLOW_TTL: Duration = Duration::from_secs(15 * 60);
 
 /// Azure application client_id. Own builds set NYX_MS_CLIENT_ID to their own
@@ -23,7 +35,7 @@ pub(crate) fn ms_client_id() -> Result<String, String> {
         if let Ok(v) = std::env::var(name) {
             let v = v.trim();
             if !v.is_empty() {
-                return Ok(v.to_string());
+                return Ok(configured_client(v));
             }
         }
     }
@@ -32,7 +44,7 @@ pub(crate) fn ms_client_id() -> Result<String, String> {
     {
         let v = v.trim();
         if !v.is_empty() {
-            return Ok(v.to_string());
+            return Ok(configured_client(v));
         }
     }
     Ok(PUBLIC_MS_CLIENT_ID.to_string())
@@ -61,6 +73,17 @@ fn code_challenge(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
+// Entra's desktop platform registers http://localhost without a fixed port.
+// Preserve the IP-literal redirect of the existing Prism registration.
+fn browser_redirect(client_id: &str, port: u16) -> String {
+    let host = if client_id.eq_ignore_ascii_case(PUBLIC_MS_CLIENT_ID) {
+        "127.0.0.1"
+    } else {
+        "localhost"
+    };
+    format!("http://{host}:{port}/")
+}
+
 /// Starts the browser authorization-code flow with PKCE. The browser returns
 /// to a loopback port of this process, so the launcher never sees the password
 /// and the user does not have to copy a device code.
@@ -70,7 +93,7 @@ pub async fn ms_device_start() -> Result<Value, String> {
         .await
         .map_err(|e| format!("Не удалось открыть порт для входа Microsoft: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let redirect_uri = format!("http://127.0.0.1:{port}/");
+    let redirect_uri = browser_redirect(&client_id, port);
     let state = random_url_token(32)?;
     let verifier = random_url_token(48)?;
     let challenge = code_challenge(&verifier);
@@ -640,6 +663,18 @@ fn xsts_error_text(code: Option<u64>) -> String {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn redirect_uses_the_registered_desktop_host_and_ephemeral_port() {
+        assert_eq!(
+            browser_redirect(&configured_client("nyx"), 47123),
+            "http://localhost:47123/"
+        );
+        assert_eq!(
+            browser_redirect(PUBLIC_MS_CLIENT_ID, 49100),
+            "http://127.0.0.1:49100/"
+        );
+    }
 
     #[tokio::test]
     async fn browser_callback_keeps_the_code_for_the_poll() {

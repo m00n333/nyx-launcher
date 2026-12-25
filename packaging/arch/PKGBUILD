@@ -6,7 +6,7 @@
 # или вручную из packaging/arch: makepkg -sf
 
 pkgname=nyx-launcher
-pkgver=0.1.2
+pkgver=0.1.3
 pkgrel=1
 pkgdesc="Автономный лаунчер Minecraft Nyx Launcher"
 replaces=('nodra-launcher')
@@ -99,7 +99,7 @@ build() {
 
   bun install --frozen-lockfile
   bun run build:web
-  cargo build --release --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+  NYX_PACKAGE=arch cargo build --release --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
 }
 
 package() {

@@ -8,7 +8,7 @@ Russian version: [SAFETY.ru.md](SAFETY.ru.md)
 
 1. This repository contains the complete source of the launcher. Launcher-specific online services are not part of it.
 2. You can build the launcher yourself with the commands in [BUILDING.md](BUILDING.md).
-3. There is no built-in self-updater. A build does not replace itself or fetch launcher binaries from a remote server.
+3. Since 0.1.3 Nyx verifies the update package signature before installation. Automatic updates from GitHub Releases are opt-in. System package managers may request administrator privileges.
 
 ## What the launcher downloads and from where
 

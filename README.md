@@ -54,10 +54,11 @@ To build release bundles for Windows, macOS and Linux in containers without host
 
 ## Microsoft sign-in
 
-Nyx uses the public client ID of Prism Launcher by default.
-Microsoft may therefore show Prism Launcher on the consent screen.
-You do not need to install Prism. Enter your password only on the Microsoft website in your browser.
-Set `NYX_MS_CLIENT_ID` at build time or runtime to use your own registration.
+To test the Nyx Launcher registration on Linux, run `NYX_MS_CLIENT_ID=nyx nyx-launcher`. Sign-in may fail until Minecraft Java API approval. Microsoft uses the Prism Launcher registration by default. Only enter your password on the Microsoft website. Offline profiles remain available.
+
+## Updates
+
+Upgrade to 0.1.3 manually from earlier releases. Then check for updates in Settings or opt into automatic updates. Nyx checks GitHub on startup and every six hours, downloads the new package and verifies its signature. You can postpone installation during the 30-second countdown.
 
 ## License
 

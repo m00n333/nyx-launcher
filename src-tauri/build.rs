@@ -45,6 +45,7 @@ fn set(identifier: &str, description: &str, cmds: &[String]) -> String {
 const MAIN_THREAD_STACK: usize = 8 * 1024 * 1024;
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=NYX_PACKAGE");
     println!("cargo:rerun-if-env-changed=NYX_MS_CLIENT_ID");
     println!("cargo:rerun-if-env-changed=ADEQUATE_MS_CLIENT_ID");
     // media.rs reads it with option_env!: a release build with MEDIA_REMOTE=1 must not reuse an object built without it.

@@ -65,9 +65,7 @@ The launcher itself: the code in this repository and the builds made from it:
 
 ## Supported builds
 
-Fixes ship only in the latest release. The launcher does not update itself, so
-before you send a report, update it manually and check that the problem still
-happens on the current version. The number is shown in the launcher settings.
+Reproduce the issue on the latest release before reporting it. Check for updates in Settings on 0.1.3 or newer. Upgrade older releases manually.
 
 | Version | Support |
 | --- | --- |

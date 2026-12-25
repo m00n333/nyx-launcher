@@ -110,6 +110,10 @@ case "$platform" in
       cargo build --locked --release --manifest-path src-tauri/Cargo.toml \
         --target "$target" --features tauri/custom-protocol
       bun scripts/macos-bundle.mjs --target="$target"
+      arch="${target%%-*}"
+      [[ "$arch" != x86_64 ]] || arch=x64
+      version="$(bun -p 'require("./src-tauri/tauri.conf.json").version')"
+      cp "src-tauri/target/$target/release/bundle/macos/Nyx Launcher.app.tar.gz" "installers/Nyx Launcher_${version}_${arch}.app.tar.gz"
     done
 
     copy_artifacts \

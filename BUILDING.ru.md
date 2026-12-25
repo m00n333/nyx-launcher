@@ -79,9 +79,20 @@ bun run tauri build
 
 ## Версии и обновления
 
-Встроенного автообновления у Nyx Launcher нет. Локально собранная сборка остаётся на версии из
-[`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json). Чтобы использовать своё приложение Microsoft Entra ID (Azure)
+С версии 0.1.3 официальные пакеты проверяют подписи обновлений. Для выпуска подготовь все пакеты и оба архива .app.tar.gz, затем выполни команды ниже из корня. Закрытый ключ храни вне публикуемого дерева и сделай защищённую резервную копию.
+
+```bash
+npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri signer sign --help
+python3 scripts/check-release.py --tag v0.1.3 --arch --output installers/v0.1.3 --sign-key .git/nyx-updater.key
+NYX_RELEASE_DIR="$PWD/installers/v0.1.3" cargo test --manifest-path src-tauri/Cargo.toml --locked --lib signed_release_assets -- --ignored
+```
+
+Чтобы использовать своё приложение Microsoft Entra ID (Azure)
 для входа, задай `NYX_MS_CLIENT_ID` при сборке или в окружении (старое имя `ADEQUATE_MS_CLIENT_ID` всё ещё принимается как запасной вариант); без них используется публичный client ID Prism Launcher.
+
+Для собственной регистрации выбери платформу «Мобильные и классические приложения» и укажи
+`http://localhost` без порта. Nyx выбирает свободный локальный порт при входе и использует PKCE.
+Секрет клиента не нужен. До переключения проверь [допуск приложения к Minecraft Java API](https://aka.ms/mce-reviewappid).
 
 ## Сборка в контейнерах
 
