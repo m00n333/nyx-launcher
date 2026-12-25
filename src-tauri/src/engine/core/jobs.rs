@@ -162,7 +162,58 @@ pub(crate) struct Job {
     halt: Arc<Halt>,
 }
 
+fn pack_stage(got: u64, total: u64, start: f32, end: f32) -> f32 {
+    start + (end - start) * (got.min(total) as f64 / total.max(1) as f64) as f32
+}
+
 impl Job {
+    pub(crate) fn archive_progress<'a>(
+        &'a self,
+        app: &'a AppHandle,
+    ) -> impl Fn(u64, Option<u64>) + Sync + Send + 'a {
+        let last = Mutex::new(None::<std::time::Instant>);
+        self.emit(app, 6.0, "Скачиваем сборку…");
+        move |got, size| {
+            let mut stamp = last.lock().unwrap_or_else(|e| e.into_inner());
+            if stamp.is_some_and(|at| at.elapsed().as_millis() < 200) && size != Some(got) {
+                return;
+            }
+            *stamp = Some(std::time::Instant::now());
+            let total = size.unwrap_or(0);
+            let mb = |n: u64| n as f64 / 1048576.0;
+            let msg = if total > 0 {
+                format!("Скачиваем сборку… {:.1} / {:.1} MiB", mb(got), mb(total))
+            } else {
+                format!("Скачиваем сборку… {:.1} MiB", mb(got))
+            };
+            self.emit(app, pack_stage(got, total, 6.0, 32.0), &msg);
+        }
+    }
+
+    pub(crate) fn unpack_pack(
+        &self,
+        app: &AppHandle,
+        archive: &std::path::Path,
+        dir: &std::path::Path,
+    ) -> Result<(), String> {
+        self.check()?;
+        self.emit(app, 32.0, "Распаковываем сборку…");
+        let shown = std::sync::atomic::AtomicU64::new(0);
+        super::archive::unzip_to_progress(archive, dir, &|done, total| {
+            let pct = done.saturating_mul(100) / total.max(1);
+            if shown.fetch_max(pct, Ordering::Relaxed) < pct {
+                self.emit(
+                    app,
+                    pack_stage(done, total, 32.0, 35.0),
+                    &format!("Распаковываем сборку… {pct}%"),
+                );
+            }
+        })?;
+        self.check()?;
+        self.emit(app, 35.0, "Читаем список файлов…");
+        Ok(())
+    }
+
     pub(crate) fn start(key: impl Into<String>, title: impl Into<String>) -> Result<Job, String> {
         let key = key.into();
         let mut m = lock();
@@ -443,8 +494,16 @@ mod tests {
 
 #[cfg(test)]
 mod rate_tests {
-    use super::{rate_over, RateSamples};
+    use super::{pack_stage, rate_over, RateSamples};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn archive_progress_tracks_bytes_and_stays_inside_its_stage() {
+        assert_eq!(pack_stage(0, 0, 6.0, 32.0), 6.0);
+        assert_eq!(pack_stage(50, 100, 6.0, 32.0), 19.0);
+        assert_eq!(pack_stage(101, 100, 6.0, 32.0), 32.0);
+        assert_eq!(pack_stage(100, 100, 32.0, 35.0), 35.0);
+    }
 
     #[test]
     fn speed_is_bytes_over_the_recent_window() {

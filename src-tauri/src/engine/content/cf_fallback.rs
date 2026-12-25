@@ -1,0 +1,143 @@
+// Public project/file metadata, no archives. Only used when the live catalog is
+// unavailable. Never replace a deleted project (404) or search another provider.
+use super::curseforge::cf_loader_type;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::sync::OnceLock;
+
+#[derive(Deserialize)]
+struct Project(u32, u64, String, String, u64, Vec<File>);
+#[derive(Deserialize)]
+struct File(u64, String, u64, String, Vec<String>, u32, String);
+
+fn catalog() -> &'static [Project] {
+    static INDEX: OnceLock<Vec<Project>> = OnceLock::new();
+    INDEX.get_or_init(|| serde_json::from_str(include_str!("cf_catalog.json")).unwrap_or_default())
+}
+
+impl Project {
+    fn info(&self) -> Value {
+        json!({"id":self.1,"classId":self.0,"name":self.2,"slug":self.3,"downloadCount":self.4,
+            "summary":"Резервный каталог CurseForge · доступны не все проекты и версии"})
+    }
+}
+
+impl File {
+    fn info(&self, project: u64) -> Value {
+        json!({"id":self.0,"modId":project,"fileName":self.1,"displayName":self.1,
+            "fileLength":self.2,"hashes":[{"algo":1,"value":self.3}],
+            "gameVersions":self.4,"releaseType":self.5,"fileDate":self.6})
+    }
+}
+
+pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
+    let param = |key: &str| {
+        params
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("")
+    };
+    let version = param("gameVersion");
+    let loader = param("modLoaderType").parse::<u32>().unwrap_or_default();
+    let fits = |f: &&File| {
+        (version.is_empty() || f.4.iter().any(|v| v == version))
+            && (loader == 0
+                || f.4
+                    .iter()
+                    .any(|v| cf_loader_type(&v.to_ascii_lowercase()) == loader))
+    };
+    let tail = path.strip_prefix("v1/mods/")?;
+    if tail == "search" {
+        let class = param("classId").parse::<u32>().ok()?;
+        let q = param("searchFilter").trim().to_lowercase();
+        let mut rows: Vec<_> = catalog()
+            .iter()
+            .filter(|p| {
+                p.0 == class
+                    && (p.2.to_lowercase().contains(&q) || p.3.contains(&q))
+                    && p.5.iter().any(|f| fits(&f))
+            })
+            .collect();
+        if rows.is_empty() {
+            return None;
+        }
+        rows.sort_by_key(|p| (p.3 != q, std::cmp::Reverse(p.4)));
+        let count = rows.len();
+        let offset = param("index").parse().unwrap_or(0);
+        let limit = param("pageSize").parse().unwrap_or(20).min(50);
+        let hits: Vec<_> = rows
+            .into_iter()
+            .skip(offset)
+            .take(limit)
+            .map(Project::info)
+            .collect();
+        return Some(json!({"data":hits,"pagination":{"totalCount":count}}));
+    }
+    let mut pieces = tail.split('/');
+    let id = pieces.next()?.parse::<u64>().ok()?;
+    let p = catalog().iter().find(|p| p.1 == id)?;
+    let data = match (pieces.next(), pieces.next(), pieces.next()) {
+        (None, None, None) => p.info(),
+        (Some("files"), None, None) => {
+            Value::Array(p.5.iter().filter(fits).map(|f| f.info(id)).collect())
+        }
+        (Some("files"), Some(key), None) => {
+            let fid = key.parse::<u64>().ok()?;
+            p.5.iter().find(|f| f.0 == fid)?.info(id)
+        }
+        _ => return None,
+    };
+    Some(json!({"data":data}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn fallback_respects_game_loader_and_page() {
+        let mut q = vec![
+            ("classId".to_owned(), "6".to_owned()),
+            ("gameVersion".into(), "1.21.4".into()),
+            ("modLoaderType".into(), "4".into()),
+            ("pageSize".into(), "1".into()),
+        ];
+        let first = lookup("v1/mods/search", &q).unwrap();
+        q.push(("index".into(), "1".into()));
+        let second = lookup("v1/mods/search", &q).unwrap();
+        assert_ne!(first["data"][0]["id"], second["data"][0]["id"]);
+        let id = first["data"][0]["id"].as_u64().unwrap();
+        let files = lookup(&format!("v1/mods/{id}/files"), &q).unwrap();
+        let fs = files["data"].as_array().unwrap();
+        assert!(!fs.is_empty());
+        for f in fs {
+            let tags = f["gameVersions"].as_array().unwrap();
+            assert!(tags.contains(&json!("1.21.4")) && tags.contains(&json!("Fabric")));
+        }
+    }
+
+    #[test]
+    fn offline_search_scopes_files_to_the_project() {
+        for class in [6, 4471, 12, 6552, 6945] {
+            let q = vec![("classId".into(), class.to_string())];
+            let r = lookup("v1/mods/search", &q).unwrap();
+            assert_eq!(r["data"].as_array().unwrap().len(), 20);
+            let id = r["data"][0]["id"].as_u64().unwrap();
+            let path = format!("v1/mods/{id}/files");
+            let files = lookup(&path, &[]).unwrap();
+            let f = &files["data"][0];
+            assert_eq!(f["hashes"][0]["value"].as_str().unwrap().len(), 40);
+            assert_eq!(
+                &lookup(&format!("{path}/{}", f["id"]), &[]).unwrap()["data"],
+                f
+            );
+            assert!(lookup(&format!("{path}/0"), &[]).is_none());
+        }
+        let query = [
+            ("classId".into(), "6".into()),
+            ("searchFilter".into(), "Sodium".into()),
+        ];
+        let r = lookup("v1/mods/search", &query).unwrap();
+        assert_eq!(r["data"][0]["slug"], "sodium");
+    }
+}

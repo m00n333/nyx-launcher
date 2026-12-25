@@ -1,4 +1,5 @@
 // Mods, resource packs, modpacks, Modrinth and CurseForge catalogs, and jar checks.
+mod cf_fallback;
 mod curseforge;
 #[cfg(test)]
 mod defender;

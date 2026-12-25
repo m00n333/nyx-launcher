@@ -41,7 +41,6 @@ pub(crate) type Unpacked<'a> = dyn Fn(u64, u64) + Sync + 'a;
 
 /// The same, reporting how much is done. A pack of three thousand small files spends its minutes in file creation
 /// (an antivirus looks at every one), so the work is spread over several threads when there is enough of it.
-#[cfg(test)]
 pub(crate) fn unzip_to_progress(
     archive: &Path,
     dest: &Path,

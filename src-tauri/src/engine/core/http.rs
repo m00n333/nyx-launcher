@@ -290,8 +290,16 @@ fn base_builder(native_roots: bool) -> reqwest::ClientBuilder {
         .tls_built_in_native_certs(native_roots)
 }
 
-fn build_client(native_roots: bool) -> Result<reqwest::Client, reqwest::Error> {
-    base_builder(native_roots)
+fn build_client(native_roots: bool, http1: bool) -> Result<reqwest::Client, reqwest::Error> {
+    let builder = base_builder(native_roots);
+    if http1 {
+        return builder
+            .http1_only()
+            .read_timeout(Duration::from_secs(30))
+            .pool_idle_timeout(Duration::from_secs(20))
+            .build();
+    }
+    builder
         .read_timeout(Duration::from_secs(60))
         .pool_idle_timeout(Duration::from_secs(90))
         .http2_keep_alive_interval(Duration::from_secs(15))
@@ -324,7 +332,7 @@ fn system_proxy() -> String {
 }
 
 pub(crate) fn client() -> reqwest::Client {
-    shared_client(&CLIENT)
+    shared_client(&CLIENT, false)
 }
 
 /// Второй пул соединений — для дублирующего запроса (hedged request, «The Tail at
@@ -332,10 +340,16 @@ pub(crate) fn client() -> reqwest::Client {
 static SPARE: std::sync::Mutex<Option<Shared>> = std::sync::Mutex::new(None);
 
 pub(crate) fn spare_client() -> reqwest::Client {
-    shared_client(&SPARE)
+    shared_client(&SPARE, false)
 }
 
-fn shared_client(cell: &std::sync::Mutex<Option<Shared>>) -> reqwest::Client {
+// Separate TCP connections for byte ranges, and a fresh pool after HTTP/2 stalls.
+pub(crate) fn range_client() -> reqwest::Client {
+    static HTTP1: std::sync::Mutex<Option<Shared>> = std::sync::Mutex::new(None);
+    shared_client(&HTTP1, true)
+}
+
+fn shared_client(cell: &std::sync::Mutex<Option<Shared>>, http1: bool) -> reqwest::Client {
     let mut slot = cell.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(shared) = slot
         .as_ref()
@@ -348,8 +362,8 @@ fn shared_client(cell: &std::sync::Mutex<Option<Shared>>) -> reqwest::Client {
         shared.checked = std::time::Instant::now();
         return shared.client.clone();
     }
-    let client = build_client(true)
-        .or_else(|_| build_client(false))
+    let client = build_client(true, http1)
+        .or_else(|_| build_client(false, http1))
         .unwrap_or_else(|_| reqwest::Client::new());
     *slot = Some(Shared {
         client: client.clone(),
@@ -363,7 +377,9 @@ fn shared_client(cell: &std::sync::Mutex<Option<Shared>>) -> reqwest::Client {
 mod tls_roots_tests {
     #[test]
     fn client_builds_with_system_roots() {
-        assert!(super::build_client(true).is_ok());
+        assert!(
+            super::build_client(true, false).is_ok() && super::build_client(true, true).is_ok()
+        );
     }
 }
 
@@ -1168,6 +1184,22 @@ async fn fetch_cancellable(
     fetch_via(url, dest, sum, size, cancel, on, Via::default()).await
 }
 
+fn catalog_cdn(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| {
+        u.scheme() == "https"
+            && u.port().is_none()
+            && matches!(
+                u.host_str(),
+                Some("cdn.modrinth.com" | "mediafilez.forgecdn.net" | "edge.forgecdn.net")
+            )
+    })
+}
+
+// A modpack already downloads many files concurrently. Only one can fan out;
+// other downloads keep their normal single stream without waiting for a slot.
+static CATALOG_RANGES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+const CATALOG_MIN_BYTES: u64 = 2 * 1024 * 1024;
+
 async fn fetch_via(
     url: &str,
     dest: &Path,
@@ -1187,6 +1219,20 @@ async fn fetch_via(
     let _cleanup = PartGuard(part.clone());
     let mut last = String::new();
     let mut resume_from: u64 = 0;
+    let catalog = catalog_cdn(url);
+    let checked = catalog && sum.is_some_and(|s| s.is_usable());
+    if checked
+        && !via.spare
+        && size.is_some_and(|n| (CATALOG_MIN_BYTES..=4_294_967_296).contains(&n))
+    {
+        if let (Some(hash), Some(total), Ok(_permit)) = (sum, size, CATALOG_RANGES.try_acquire()) {
+            match fetch_segmented(url, dest, hash, total, cancel, on.unwrap_or(&|_, _| {})).await {
+                Ok(Segmented::Done) => return Ok(()),
+                Err(e) if e == CANCELLED || cancelled(cancel) || is_throttled(&e) => return Err(e),
+                _ => {} // No ranges, stale metadata or an interrupted span: use a single stream.
+            }
+        }
+    }
     let mut routes = super::mirror::routes(url).await;
     if via.swap && routes.len() > 1 {
         routes.rotate_left(1);
@@ -1219,7 +1265,13 @@ async fn fetch_via(
                     cancel,
                     resume_from,
                     on,
-                    via.spare,
+                    if catalog && (round > 0 || attempt > 1) {
+                        range_client()
+                    } else if via.spare {
+                        spare_client()
+                    } else {
+                        client()
+                    },
                 )
                 .await
                 {
@@ -1243,7 +1295,16 @@ async fn fetch_via(
                          * опаснее: файл дописался бы поверх чужого начала.
                          */
                         let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-                        resume_from = resume_after(&e, have, verified);
+                        resume_from = if checked
+                            && have >= 8192
+                            && worth_another_round(&e)
+                            && !is_throttled(&e)
+                            && size.is_none_or(|total| have < total)
+                        {
+                            have
+                        } else {
+                            resume_after(&e, have, verified)
+                        };
                         if resume_from == 0 {
                             let _ = std::fs::remove_file(&part);
                         }
@@ -1273,7 +1334,7 @@ async fn fetch_via(
                     break;
                 }
                 if attempt < TRIES {
-                    tokio::time::sleep(retry_pause(attempt, &last)).await;
+                    or_cancel(tokio::time::sleep(retry_pause(attempt, &last)), cancel).await?;
                 }
                 attempt += 1;
             }
@@ -1454,12 +1515,12 @@ async fn fetch_once(
     cancel: Option<&Halt>,
     resume_from: u64,
     on: Option<&Progress<'_>>,
-    spare: bool,
+    pool: reqwest::Client,
 ) -> Result<(), String> {
     if cancelled(cancel) {
         return Err(CANCELLED.into());
     }
-    let mut req = if spare { spare_client() } else { client() }.get(url);
+    let mut req = pool.get(url);
     if resume_from > 0 {
         req = req.header("Range", format!("bytes={}-", resume_from));
     }
@@ -1467,8 +1528,15 @@ async fn fetch_once(
         Ok(sent) => sent.map_err(|e| format!("{}: {}", url, net_err(&e)))?,
         Err(_) => return Err(stalled(url)),
     };
+    if resume_from > 0 && resp.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+        return Err(format!("{}: размер диапазона отклонён", url));
+    }
     if !resp.status().is_success() {
         return Err(status_failure(url, &resp));
+    }
+    if resp.status() == reqwest::StatusCode::PARTIAL_CONTENT && !range_starts_at(&resp, resume_from)
+    {
+        return Err(format!("{}: неверный размер диапазона", url));
     }
     let resp_len = resp.content_length();
     /*
@@ -1743,7 +1811,7 @@ pub(crate) async fn download_checked_progress(
     }
     if let (Some(s), Some(total)) = (usable, size) {
         let single_route = super::mirror::routes(url).await.len() == 1;
-        if total >= SEGMENTED_MIN_BYTES && single_route {
+        if total >= SEGMENTED_MIN_BYTES && single_route && !catalog_cdn(url) {
             match fetch_segmented(url, dest, s, total, cancel, on).await {
                 Ok(Segmented::Done) => return Ok(()),
                 Ok(Segmented::Unsupported) => {}
@@ -1880,11 +1948,23 @@ async fn fetch_span(
     let mut last = String::new();
     let mut attempt = 1;
     while attempt <= TRIES {
-        let req = client()
-            .get(url)
-            .header("Range", format!("bytes={}-{}", at, end - 1));
+        let req = if catalog_cdn(url) {
+            range_client()
+        } else {
+            client()
+        }
+        .get(url)
+        .header("Range", format!("bytes={}-{}", at, end - 1));
         let mut paused = false;
-        match or_pause(req.send(), cancel).await {
+        let wait = if catalog_cdn(url) {
+            stall_limit()
+        } else {
+            header_limit()
+        };
+        let response = tokio::time::timeout(wait, or_pause(req.send(), cancel))
+            .await
+            .map_err(|_| SpanErr::Failed(stalled(url)))?;
+        match response {
             Err(e) if e == PAUSED => paused = true,
             Err(e) => return Err(SpanErr::Failed(e)),
             Ok(Ok(resp))
@@ -1950,6 +2030,14 @@ async fn fetch_span(
         }
         if at >= end {
             return Ok(());
+        }
+        // A CDN may reject just Range requests. Drop the other spans promptly
+        // and try a regular GET rather than waiting for three stalled attempts.
+        if !paused
+            && catalog_cdn(url)
+            && (is_stall(&last) || last.contains("403 Forbidden") || last.contains("404 Not Found"))
+        {
+            return Err(SpanErr::Unsupported);
         }
         if paused {
             if let Some(halt) = cancel {
@@ -2076,13 +2164,22 @@ async fn resume_once(
     cancel: &Halt,
     on: &Progress<'_>,
 ) -> Result<(), String> {
-    let mut req = client().get(url);
+    let mut req = if catalog_cdn(url) && have > 0 {
+        range_client()
+    } else {
+        client()
+    }
+    .get(url);
     if have > 0 {
         req = req.header("Range", format!("bytes={}-", have));
     }
-    let resp = or_pause(req.send(), Some(cancel))
-        .await?
-        .map_err(|e| format!("{}: {}", url, net_err(&e)))?;
+    let resp = or_pause(
+        tokio::time::timeout(header_limit(), req.send()),
+        Some(cancel),
+    )
+    .await?
+    .map_err(|_| stalled(url))?
+    .map_err(|e| format!("{}: {}", url, net_err(&e)))?;
     let status = resp.status();
     let mut at = if status == reqwest::StatusCode::OK {
         0
@@ -2108,7 +2205,13 @@ async fn resume_once(
     on(at, Some(size));
     let mut stream = resp.bytes_stream();
     let mut drip = Drip::new();
-    while let Some(chunk) = or_pause(stream.next(), Some(cancel)).await? {
+    while let Some(chunk) = or_pause(
+        tokio::time::timeout(stall_limit(), stream.next()),
+        Some(cancel),
+    )
+    .await?
+    .map_err(|_| stalled(url))?
+    {
         let chunk = chunk.map_err(|e| format!("{}: обрыв загрузки ({})", url, net_err(&e)))?;
         if at + chunk.len() as u64 > size {
             drop(file);
@@ -2210,6 +2313,98 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn only_direct_catalog_hosts_use_the_range_pool() {
+        for host in [
+            "cdn.modrinth.com",
+            "mediafilez.forgecdn.net",
+            "edge.forgecdn.net",
+        ] {
+            assert!(catalog_cdn(&format!("https://{host}/files/test.jar")));
+        }
+        for url in [
+            "http://cdn.modrinth.com/a",
+            "https://cdn.modrinth.com.evil.test/a",
+            "https://cdn.modrinth.com:8443/a",
+            "https://example.com/?cdn.modrinth.com",
+        ] {
+            assert!(!catalog_cdn(url));
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "downloads and unpacks a public Modrinth pack in a temporary directory"]
+    async fn live_modrinth_archive_progress() -> Result<(), String> {
+        let versions =
+            get_json("https://api.modrinth.com/v2/project/fabulously-optimized/version").await?;
+        let f = &versions[0]["files"][0];
+        let size = f["size"].as_u64().unwrap();
+        let url = f["url"].as_str().unwrap();
+        assert!(catalog_cdn(url) && size > 0 && size < 64 * 1024 * 1024);
+        let root = tmp("nyx-mr-archive");
+        let path = root.join("test.mrpack");
+        let count = std::sync::atomic::AtomicU64::new(0);
+        let sha = Sum::Sha512(f["hashes"]["sha512"].as_str().unwrap());
+        download_checked_progress(url, &path, Some(sha), Some(size), None, &|bytes, _| {
+            count.fetch_max(bytes, Ordering::Relaxed);
+        })
+        .await?;
+        assert_eq!(count.load(Ordering::Relaxed), size);
+        assert!(hash_matches(&path, &sha));
+        let unpacked = root.join("pack");
+        std::fs::create_dir_all(&unpacked).unwrap();
+        let done = std::sync::atomic::AtomicBool::new(false);
+        crate::engine::core::unzip_to_progress(&path, &unpacked, &|bytes, total| {
+            if bytes == total && total > 0 {
+                done.store(true, Ordering::Relaxed);
+            }
+        })?;
+        assert!(done.load(Ordering::Relaxed));
+        assert!(unpacked.join("modrinth.index.json").is_file());
+        println!("Verified {size} bytes and extracted the pack index");
+        std::fs::remove_dir_all(root).unwrap();
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[ignore = "downloads two real files and verifies their catalog hashes"]
+    async fn live_catalog_downloads() -> Result<(), String> {
+        use crate::engine::content::{cf_file_urls, cf_get, cf_sha1};
+        let mr = get_json("https://api.modrinth.com/v2/version/Q5eO2uNw").await?;
+        let file = &mr["files"][0];
+        let cf = cf_get("v1/mods/238222/files/10467788", &[]).await?;
+        let item = &cf["data"];
+        let cf_hash = cf_sha1(item);
+        let urls = cf_file_urls(item, item["fileName"].as_str().unwrap());
+        let direct = urls
+            .iter()
+            .find(|u| u.starts_with("https://mediafilez.forgecdn.net/"))
+            .unwrap();
+        for (name, url, hash, size) in [
+            (
+                "modrinth",
+                file["url"].as_str().unwrap(),
+                Sum::Sha512(file["hashes"]["sha512"].as_str().unwrap()),
+                file["size"].as_u64().unwrap(),
+            ),
+            (
+                "curseforge",
+                direct.as_str(),
+                Sum::Sha1(&cf_hash),
+                item["fileLength"].as_u64().unwrap(),
+            ),
+        ] {
+            assert!(catalog_cdn(url) && hash.is_usable() && size >= CATALOG_MIN_BYTES);
+            let path = tmp(name).join("test.bin");
+            let start = std::time::Instant::now();
+            download_checked(url, &path, Some(hash), Some(size)).await?;
+            assert!(hash_matches(&path, &hash));
+            println!("{name}: {size} bytes verified in {:?}", start.elapsed());
+            std::fs::remove_file(path).unwrap();
+        }
+        Ok(())
+    }
 
     /// ошибка + сколько скачано -> с чего продолжать. Сборка весит гигабайты, и
     /// обрыв на девяноста процентах не должен стоить полного повтора; но

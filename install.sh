@@ -15,7 +15,8 @@ download() {
 main() {
   local releases=https://github.com/m00n333/nyx-launcher/releases
   local manifest line pattern name='' hash version revision installed actual tool
-  [[ $# == 0 || ( $# == 1 && $1 == --check ) ]] || fail "Usage: bash install.sh [--check]"
+  local mode=${1:-} comparison
+  [[ $# == 0 || ( $# == 1 && ( $mode == --check || $mode == --reinstall ) ) ]] || fail "Usage: bash install.sh [--check | --reinstall]"
   [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || fail "Requires Arch Linux x86_64."
   for tool in pacman vercmp curl sha256sum mktemp; do
     command -v "$tool" >/dev/null || fail "Missing command: $tool"
@@ -33,8 +34,9 @@ main() {
   done <<< "$manifest"
   [[ -n $name ]] || fail "The latest release has no Arch x86_64 package."
 
-  if [[ $# == 0 ]] && installed=$(pacman -Q nyx-launcher 2>/dev/null); then
-    if (( $(vercmp "${installed#* }" "$version-$revision") >= 0 )); then
+  if [[ $mode != --check ]] && installed=$(pacman -Q nyx-launcher 2>/dev/null); then
+    comparison=$(vercmp "${installed#* }" "$version-$revision")
+    if (( comparison > 0 )) || { (( comparison == 0 )) && [[ $mode != --reinstall ]]; }; then
       echo "Already installed: $installed"
       return
     fi
@@ -55,7 +57,11 @@ main() {
 
   command -v sudo >/dev/null || fail "Missing command: sudo"
   # When the script is piped to bash, leave pacman's confirmation on the terminal.
-  sudo pacman -U --needed "$pkg" </dev/tty
+  if [[ $mode == --reinstall ]]; then
+    sudo pacman -U "$pkg" </dev/tty
+  else
+    sudo pacman -U --needed "$pkg" </dev/tty
+  fi
 }
 
 main "$@"

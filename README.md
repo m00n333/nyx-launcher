@@ -15,7 +15,8 @@ Create instances, install mods and manage game versions. Nyx has no built-in sto
 - Skins and capes for Microsoft accounts.
 - Worlds, servers and per-profile settings (memory, Java, JVM arguments).
 - 12 interface languages, six color themes and three interface styles.
-- In **0.1.4 Super**, open **Settings → Appearance → Buttons** to customize navigation colors, icons and the Play button's height, corners and fill. Theme exports include these settings.
+- In **0.1.5 “4 N”**, Nyx can fetch Modrinth and CurseForge files in parallel ranges. After an interruption it tries to resume the download and checks the file against the catalog digest when available.
+- Open **Settings → Appearance → Buttons** to customize navigation colors, icons and the Play button's height, corners and fill. Theme exports include these settings.
 
 ![Nyx Launcher builds screen with sample data in the Midnight theme](.github/launcher.webp)
 

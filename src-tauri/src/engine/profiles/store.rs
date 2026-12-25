@@ -579,23 +579,24 @@ async fn install_modpack_job(
     // extraction folder below is wiped with remove_dir_all
     let tmp_name = hashed_name(&["mrpack", &slug, &vid]);
     let tmp = data_dir().join("tmp").join(format!("{}.mrpack", tmp_name));
-    job.emit(app, 15.0, "Скачиваем сборку…");
+    let report = job.archive_progress(app);
     if let Some(p) = tmp.parent() {
         std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
     }
-    download_checked_cancellable(
+    download_checked_progress(
         url,
         &tmp,
         Some(Sum::Sha512(&sha512)),
         file["size"].as_u64(),
         Some(job.cancel_flag()),
+        &report,
     )
     .await?;
     let ex = data_dir().join("tmp").join(format!("mrpack-{}", tmp_name));
     // Unpacking goes to data/tmp of the launcher. The folder name is a hash, so only our own temporary folder gets deleted.
     let _ = std::fs::remove_dir_all(&ex);
     std::fs::create_dir_all(&ex).map_err(|e| e.to_string())?;
-    unzip_to(&tmp, &ex)?;
+    job.unpack_pack(app, &tmp, &ex)?;
     job.check()?;
     let idx_raw = std::fs::read(ex.join("modrinth.index.json"))
         .map_err(|_| "В архиве сборки нет modrinth.index.json — файл повреждён".to_string())?;
@@ -650,7 +651,7 @@ async fn install_modpack_job(
     let fetched = download_pack_entries(entries, Some(job.cancel_flag()), &|n, total| {
         job.emit(
             app,
-            20.0 + 60.0 * (n as f32 / total.max(1) as f32),
+            35.0 + 45.0 * (n as f32 / total.max(1) as f32),
             &format!("Файлы сборки {}/{}", n, total),
         );
     })

@@ -9,13 +9,26 @@ use tauri::AppHandle;
 pub(crate) const CF_MIRROR: &str = "https://api.curse.tools";
 
 pub(crate) async fn cf_get(path: &str, q: &[(String, String)]) -> Result<Value, String> {
-    let mirror = || {
-        client()
-            .get(format!("{}/{}", CF_MIRROR, path))
+    cf_get_from(CF_MIRROR, path, q).await
+}
+
+async fn cf_get_from(base: &str, path: &str, q: &[(String, String)]) -> Result<Value, String> {
+    let mirror = |pool: reqwest::Client| {
+        pool.get(format!("{}/{}", base, path))
+            .header(reqwest::header::ACCEPT, "application/json")
+            .timeout(std::time::Duration::from_secs(12))
             .query(q)
             .send()
     };
-    let mut r = mirror().await.map_err(|_| unreachable_text())?;
+    let fallback = || super::cf_fallback::lookup(path, q);
+    let first = mirror(client()).await;
+    let mut r = match first {
+        Ok(r) if !r.status().is_server_error() && r.status() != reqwest::StatusCode::FORBIDDEN => r,
+        _ => match mirror(range_client()).await {
+            Ok(r) => r,
+            Err(_) => return fallback().ok_or_else(unreachable_text),
+        },
+    };
     // The public mirror limits by address too. A short wait is taken once, then one more try; a
     // longer one is told to the player at once: search and the build page call this too, and a
     // minute of a spinner there reads as a hung launcher.
@@ -30,16 +43,26 @@ pub(crate) async fn cf_get(path: &str, q: &[(String, String)]) -> Result<Value, 
             return Err(cf_throttled_text(&format!("; Retry-After: {}", wait)));
         }
         tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
-        r = mirror().await.map_err(|_| unreachable_text())?;
+        r = mirror(client()).await.map_err(|_| unreachable_text())?;
     }
     if r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
         return Err(cf_throttled_text(""));
     }
+    if r.status() == reqwest::StatusCode::FORBIDDEN || r.status().is_server_error() {
+        let message = if path == "v1/mods/search" {
+            "Полный каталог CurseForge недоступен. В резервном каталоге нет совпадений. Попробуйте изменить фильтры или повторить позже."
+        } else {
+            "CurseForge недоступен, а этой версии нет в резервном каталоге."
+        };
+        return fallback().ok_or_else(|| message.to_owned());
+    }
     if !r.status().is_success() {
         return Err(format!("CurseForge ответил {}", r.status()));
     }
-    let j = r.json::<Value>().await.map_err(|e| e.to_string())?;
-    Ok(j)
+    match r.json::<Value>().await {
+        Ok(j) if j.get("data").is_some() => Ok(j),
+        _ => fallback().ok_or_else(unreachable_text),
+    }
 }
 
 /// POST endpoints go to the public mirror only.
@@ -140,6 +163,18 @@ fn is_forgecdn_url(u: &str) -> bool {
             .is_some_and(|h| h.to_ascii_lowercase().ends_with(".forgecdn.net"))
 }
 
+fn prefer_direct_cdn(urls: &mut [String]) {
+    if let [first, second, ..] = urls {
+        if first.starts_with("https://edge.forgecdn.net/files/")
+            && !first.contains('?')
+            && first.strip_prefix("https://edge.forgecdn.net/")
+                == second.strip_prefix("https://mediafilez.forgecdn.net/")
+        {
+            urls.swap(0, 1);
+        }
+    }
+}
+
 pub(crate) async fn cf_download(file: &Value, fname: &str, dest: &Path) -> Result<String, String> {
     cf_download_cancellable(file, fname, dest, None).await
 }
@@ -151,6 +186,16 @@ pub(crate) async fn cf_download_cancellable(
     fname: &str,
     dest: &Path,
     cancel: Option<&Halt>,
+) -> Result<String, String> {
+    cf_download_progress(file, fname, dest, cancel, None).await
+}
+
+async fn cf_download_progress(
+    file: &Value,
+    fname: &str,
+    dest: &Path,
+    cancel: Option<&Halt>,
+    progress: Option<&crate::engine::core::Progress<'_>>,
 ) -> Result<String, String> {
     let sha1 = cf_sha1(file);
     let sum = if sha1.is_empty() {
@@ -168,8 +213,19 @@ pub(crate) async fn cf_download_cancellable(
             .unwrap_or_default());
     }
     let mut last = String::new();
-    for u in cf_file_urls(file, fname) {
-        match download_checked_cancellable(&u, dest, sum, size, cancel).await {
+    let mut urls = cf_file_urls(file, fname);
+    // The public edge URL normally redirects to mediafilez. Avoid a second
+    // handshake for each file, but preserve custom or signed API URLs.
+    prefer_direct_cdn(&mut urls);
+    for u in urls {
+        if cancel.is_some_and(|flag| flag.cancelled()) {
+            return Err(CANCELLED.into());
+        }
+        let result = match progress {
+            Some(on) => download_checked_progress(&u, dest, sum, size, cancel, on).await,
+            None => download_checked_cancellable(&u, dest, sum, size, cancel).await,
+        };
+        match result {
             Ok(_) => {
                 if !sha1.is_empty() {
                     adopt_to_store(dest, &sha1);
@@ -1150,16 +1206,16 @@ async fn cf_install_modpack_job(
     let tmp = data_dir()
         .join("tmp")
         .join(format!("cf-{}-{}.zip", mod_id, fid));
-    job.emit(app, 15.0, "Скачиваем сборку…");
+    let report = job.archive_progress(app);
     let _ = std::fs::remove_file(&tmp);
-    cf_download_cancellable(file, &fname, &tmp, Some(job.cancel_flag()))
+    cf_download_progress(file, &fname, &tmp, Some(job.cancel_flag()), Some(&report))
         .await
         .map_err(|e| format!("Не скачался архив сборки: {}", e))?;
     job.check()?;
     let ex = data_dir().join("tmp").join(format!("cf-{}", mod_id));
     let _ = std::fs::remove_dir_all(&ex);
     std::fs::create_dir_all(&ex).map_err(|e| e.to_string())?;
-    unzip_to(&tmp, &ex)?;
+    job.unpack_pack(app, &tmp, &ex)?;
     let man_raw = std::fs::read(ex.join("manifest.json")).map_err(|_| {
         "В архиве нет manifest.json — CurseForge отдал не клиентскую сборку".to_string()
     })?;
@@ -1195,7 +1251,7 @@ async fn cf_install_modpack_job(
     forget_skin_mod_install(&pname);
     std::fs::create_dir_all(pdir.join("mods")).map_err(|e| e.to_string())?;
     let list = man["files"].as_array().cloned().unwrap_or_default();
-    job.emit(app, 20.0, &format!("Моды 0/{}", list.len()));
+    job.emit(app, 35.0, &format!("Моды 0/{}", list.len()));
     let fetched = cf_fetch_manifest_files(
         &list,
         &pdir.join("mods"),
@@ -1203,7 +1259,7 @@ async fn cf_install_modpack_job(
         &|n, total| {
             job.emit(
                 app,
-                20.0 + 55.0 * (n as f32 / total.max(1) as f32),
+                35.0 + 40.0 * (n as f32 / total.max(1) as f32),
                 &format!("Моды {}/{}", n, total),
             );
         },
@@ -1335,6 +1391,38 @@ pub(crate) async fn cf_projects(ids: &[u32]) -> std::collections::HashMap<u32, V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn forbidden_catalog_opens_local_results_but_not_for_deleted_files() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", server.local_addr().unwrap());
+        let task = tokio::spawn(async move {
+            for status in ["403 Forbidden", "403 Forbidden", "404 Not Found"] {
+                let (mut stream, _) = server.accept().await.unwrap();
+                let mut buf = [0; 2048];
+                let n = stream.read(&mut buf).await.unwrap();
+                assert!(n > 0);
+                stream
+                    .write_all(
+                        format!(
+                            "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        )
+                        .as_bytes(),
+                    )
+                    .await
+                    .unwrap();
+            }
+        });
+        let query = [("classId".into(), "6".into())];
+        let result = cf_get_from(&base, "v1/mods/search", &query).await.unwrap();
+        assert_eq!(result["data"].as_array().unwrap().len(), 20);
+        assert!(cf_get_from(&base, "v1/mods/238222", &[])
+            .await
+            .unwrap_err()
+            .contains("404"));
+        task.await.unwrap();
+    }
 
     fn tmp(name: &str) -> PathBuf {
         let p = std::env::temp_dir().join("millida-world-test").join(name);
@@ -1506,6 +1594,12 @@ mod tests {
     fn file_urls_add_cdn_mirrors_with_encoded_name() {
         let f = serde_json::json!({ "id": 4567890, "downloadUrl": "https://edge.forgecdn.net/files/4567/890/A%20Mod.jar" });
         let urls = cf_file_urls(&f, "A Mod.jar");
+        let mut direct = urls.clone();
+        prefer_direct_cdn(&mut direct);
+        assert_eq!(direct, [urls[1].clone(), urls[0].clone()]);
+        let mut signed = vec![format!("{}?sig=1", urls[0]), urls[1].clone()];
+        prefer_direct_cdn(&mut signed);
+        assert!(signed[0].ends_with("?sig=1"));
         assert_eq!(
             urls[0],
             "https://edge.forgecdn.net/files/4567/890/A%20Mod.jar"
