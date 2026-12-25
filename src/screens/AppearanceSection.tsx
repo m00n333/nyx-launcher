@@ -13,14 +13,15 @@ import {
   type InterfaceStyle,
 } from '../appearance'
 import { AppearancePreview } from './appearance/Preview'
-import { BasePanel, BackgroundPanel, FormPanel, LayoutPanel } from './appearance/Panels'
+import { ButtonsPanel, BasePanel, BackgroundPanel, FormPanel, LayoutPanel } from './appearance/Panels'
 import { downloadTheme, readThemeFile } from './appearance/themeFile'
 
-type WorkshopTab = 'base' | 'form' | 'background' | 'layout'
+type WorkshopTab = 'base' | 'form' | 'background' | 'layout' | 'buttons'
 
 const TABS: { id: WorkshopTab; label: string }[] = [
   { id: 'base', label: 'Основа' },
   { id: 'form', label: 'Форма' },
+  { id: 'buttons', label: 'Кнопки' },
   { id: 'background', label: 'Фон и эффекты' },
   { id: 'layout', label: 'Раскладка' },
 ]
@@ -120,6 +121,7 @@ export function AppearanceSection() {
     form: null,
     background: null,
     layout: null,
+    buttons: null,
   })
   const latest = useRef(a)
   latest.current = a
@@ -291,6 +293,7 @@ export function AppearanceSection() {
             {tab === 'background' && (
               <BackgroundPanel a={a} update={update} busy={busy} onChooseFile={() => fileRef.current?.click()} />
             )}
+            {tab === 'buttons' && <ButtonsPanel a={a} update={update} />}
             {tab === 'layout' && <LayoutPanel a={a} update={update} />}
           </div>
         </div>

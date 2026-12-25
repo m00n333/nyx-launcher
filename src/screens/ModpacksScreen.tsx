@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
 import type { AppCtx } from '../App'
 import {
   errorText,
   installModpackVersion,
   modpackInfo,
   modpackVersions,
-  mrSearch,
+  invoke,
+  type Profile,
   updateModpack,
   type ModpackVersion,
   type MrHit,
@@ -33,13 +35,20 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
   const [updateFor, setUpdateFor] = useState<InstalledPack | null>(null)
   const seq = useRef(0)
   const submittedQuery = useRef('')
+  const [source, setSource] = useCatalogSource()
+  const detail = useRef(0)
 
   const search = useCallback(async (q: string, nextOffset: number) => {
     const my = ++seq.current
+    ++detail.current
+    setSelected(null)
+    setVersions(null)
+    setOffset(nextOffset)
+    setTotal(0)
     setErr('')
     setHits(null)
     try {
-      const res = await mrSearch(q, 'modpack', { sort: 'downloads', offset: nextOffset })
+      const res = await catalogSearch(source, q, 'modpack', { sort: 'downloads', offset: nextOffset })
       if (my !== seq.current) return
       submittedQuery.current = q
       setHits(res.hits)
@@ -51,10 +60,10 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
         setHits([])
       }
     }
-  }, [])
+  }, [source])
 
   useEffect(() => {
-    void search('', 0)
+    void search(query, 0)
   }, [search])
 
   const loadInstalled = useCallback(async () => {
@@ -75,12 +84,17 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
   }, [loadInstalled])
 
   const openPack = async (hit: MrHit) => {
+    const request = ++detail.current
     setSelected(hit)
     setVersions(null)
     setErr('')
     try {
-      setVersions(await modpackVersions(hit.slug))
+      const list = source === 'CurseForge'
+        ? (await cfFiles(hit.project_id)).map(v => ({ id: v.id, name: v.name, date: v.date_published, type: v.version_type }))
+        : await modpackVersions(hit.slug)
+      if (request === detail.current) setVersions(list)
     } catch (e) {
+      if (request !== detail.current) return
       setErr(errorText(e))
       setVersions([])
     }
@@ -90,7 +104,9 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
     setBusyId(v.id)
     setErr('')
     try {
-      const prof = await installModpackVersion(hit.slug, v.id)
+      const prof = source === 'CurseForge'
+        ? await invoke<Profile>('cf_add_pack', { modId: Number(hit.project_id), fileId: Number(v.id) })
+        : await installModpackVersion(hit.slug, v.id)
       await ctx.reloadProfiles()
       ctx.setActiveProfile(prof.name)
       toast(t('Модпак «{name}» установлен', { name: prof.name }), 'success')
@@ -106,7 +122,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
 
   return (
     <div className="screen">
-      <PageHead title={t('Модпаки')} subtitle={t('Готовые сборки с Modrinth в формате .mrpack')} />
+      <PageHead title={t('Модпаки')} subtitle="Modrinth · CurseForge" />
 
       {installed.length > 0 && (
         <section className="section">
@@ -140,8 +156,15 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
 
       <section className="section">
         <div className="section-title-row">
-          <h2>{t('Каталог Modrinth')}</h2>
+          <h2>{t('Каталог')}</h2>
         </div>
+        <CatalogSwitch source={source} disabled={!!busyId} select={next => {
+          ++seq.current
+          ++detail.current
+          setSelected(null)
+          setHits(null)
+          setSource(next)
+        }} />
         <div className="browser-bar">
           <div className="search-box">
             <IconSearch size={16} />
@@ -174,7 +197,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
                   <div className="list-main">
                     <div className="list-title">{h.title}</div>
                     <div className="list-sub">{h.description}</div>
-                    <div className="list-sub muted">{h.author || ''} · ↓ {h.downloads.toLocaleString('ru-RU')}</div>
+                    <div className="list-sub muted">{h.author && h.author + ' · '}↓ {h.downloads.toLocaleString('ru-RU')}</div>
                   </div>
                 </button>
               ))
@@ -196,7 +219,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
                   {versions === null ? (
                     <div className="row gap wait-row"><Spinner /> {t('Загрузка версий…')}</div>
                   ) : versions.length === 0 ? (
-                    <Empty text={t('Нет доступных .mrpack версий')} />
+                    <Empty text={t('Нет доступных версий')} />
                   ) : (
                     versions.slice(0, 30).map((v) => (
                       <div className="version-row" key={v.id}>
@@ -204,7 +227,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
                           <div className="list-title">{v.version_number || v.name || v.id}<span className="badge">{v.type || ''}</span></div>
                           <div className="list-sub muted">{v.name || ''}{v.date ? ` · ${v.date.slice(0, 10)}` : ''}</div>
                         </div>
-                        <button className="btn btn-sm" disabled={busyId === v.id} onClick={() => void install(selected, v)}>
+                        <button className="btn btn-sm" disabled={!!busyId} onClick={() => void install(selected, v)}>
                           {busyId === v.id ? <Spinner /> : t('Установить')}
                         </button>
                       </div>

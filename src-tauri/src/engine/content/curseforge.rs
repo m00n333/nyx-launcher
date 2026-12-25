@@ -398,15 +398,20 @@ pub async fn cf_search(
     game_version: String,
     loader: String,
     index: u32,
-    category: u32,
+    page_size: u32,
     sort: u32,
-) -> Result<Vec<CfHit>, String> {
+) -> Result<(Vec<CfHit>, u64), String> {
     // CurseForge caps pageSize at 50 and rejects index + pageSize > 10000.
-    let index = index.min(9950);
+    let limit = if page_size == 0 {
+        50
+    } else {
+        page_size.min(50)
+    };
+    let index = index.min(10000 - limit);
     let mut q: Vec<(String, String)> = vec![
         ("gameId".into(), "432".into()),
         ("classId".into(), cf_class_id(&kind).to_string()),
-        ("pageSize".into(), "50".into()),
+        ("pageSize".into(), limit.to_string()),
         ("index".into(), index.to_string()),
         (
             "sortField".into(),
@@ -414,9 +419,6 @@ pub async fn cf_search(
         ),
         ("sortOrder".into(), "desc".into()),
     ];
-    if category > 0 {
-        q.push(("categoryId".into(), category.to_string()));
-    }
     if !query.is_empty() {
         q.push(("searchFilter".into(), query));
     }
@@ -444,7 +446,11 @@ pub async fn cf_search(
             website: m["links"]["websiteUrl"].as_str().unwrap_or("").to_string(),
         });
     }
-    Ok(out)
+    let total = resp["pagination"]["totalCount"]
+        .as_u64()
+        .unwrap_or(index as u64 + out.len() as u64)
+        .min(10000);
+    Ok((out, total))
 }
 
 pub struct CfInstallReq {

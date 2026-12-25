@@ -88,7 +88,7 @@ const NAV_NUM: Record<Tab, string> = {
 const NAV_HINTS: Record<Tab, string> = {
   builds: 'Версии, загрузчики и запуск · игра',
   content: 'Моды, ресурспаки, шейдеры и датапаки',
-  modpacks: 'Готовые сборки с Modrinth · игра',
+  modpacks: 'Модпаки',
   skins: 'Скины и плащи · библиотека',
   worlds: 'Миры и резервные копии · библиотека',
   servers: 'Список серверов сборки · библиотека',

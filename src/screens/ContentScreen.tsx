@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
 import type { AppCtx } from '../App'
 import { supportedContentKinds } from '../contentKinds'
 import {
@@ -12,7 +13,8 @@ import {
   kindLabel,
   listContent,
   loaderId,
-  mrSearch,
+  invoke,
+  type ContentInstall,
   mrVersions,
   pickContentFiles,
   scanContent,
@@ -205,7 +207,7 @@ export function ContentScreen({
       >
         <button className="btn btn-primary" onClick={() => setBrowserOpen(true)}>
           <IconPlus size={16} />
-          {t('Установить из Modrinth')}
+          {t('Каталог')}
         </button>
         <button className="btn" onClick={() => void addFiles()}>
           <IconUpload size={16} />
@@ -247,7 +249,7 @@ export function ContentScreen({
       {items === null ? (
         <div className="row gap"><Spinner /> {t('Загрузка списка…')}</div>
       ) : items.length === 0 ? (
-        <Empty text={t('В этой сборке нет файлов в разделе «{kind}». Установи что-нибудь из Modrinth или добавь файл с диска.', { kind: t(kindLabel[kind]) })} />
+        <Empty text={t('В этой сборке нет файлов в разделе «{kind}». Установи что-нибудь из Modrinth / CurseForge или добавь файл с диска.', { kind: t(kindLabel[kind]) })} />
       ) : (
         <div className="list">
           {items.map((f) => {
@@ -283,7 +285,7 @@ export function ContentScreen({
         </div>
       )}
 
-      {browserOpen && <ModrinthBrowser ctx={ctx} kind={kind} onClose={() => setBrowserOpen(false)} onInstalled={() => void load()} />}
+      {browserOpen && <ContentBrowser ctx={ctx} kind={kind} onClose={() => setBrowserOpen(false)} onInstalled={() => void load()} />}
       {versionsFor && (
         <ContentVersionsModal
           profile={profile.name}
@@ -297,7 +299,7 @@ export function ContentScreen({
   )
 }
 
-function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kind: ContentKind; onClose: () => void; onInstalled: () => void }) {
+function ContentBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kind: ContentKind; onClose: () => void; onInstalled: () => void }) {
   const profile = ctx.profiles.find((p) => p.name === ctx.activeProfile)
   const [query, setQuery] = useState('')
   const [fitVersion, setFitVersion] = useState(true)
@@ -313,16 +315,23 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
   const [busyId, setBusyId] = useState('')
   const seq = useRef(0)
   const submittedQuery = useRef('')
+  const [source, setSource] = useCatalogSource()
+  const detail = useRef(0)
 
   const loader = profile ? loaderId(profile) : ''
 
   const search = useCallback(async (nextOffset = 0, q = query) => {
     if (!profile) return
     const my = ++seq.current
+    ++detail.current
+    setSelected(null)
+    setVersions(null)
+    setOffset(nextOffset)
+    setTotal(0)
     setErr('')
     setHits(null)
     try {
-      const res = await mrSearch(q, kind, {
+      const res = await catalogSearch(source, q, kind, {
         gameVersion: fitVersion ? profile.version : undefined,
         loader: fitLoader && kind === 'mod' ? loader : undefined,
         sort,
@@ -339,20 +348,24 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
         setHits([])
       }
     }
-  }, [profile, query, kind, fitVersion, fitLoader, loader, sort])
+  }, [profile, query, kind, fitVersion, fitLoader, loader, sort, source])
 
   useEffect(() => {
     void search(0)
-  }, [kind, fitVersion, fitLoader, sort])
+  }, [kind, fitVersion, fitLoader, sort, source, profile?.name])
 
   const openProject = async (hit: MrHit) => {
+    const request = ++detail.current
     setSelected(hit)
     setVersions(null)
     setAllVersions([])
     setErr('')
     if (!profile) return
     try {
-      const all = await mrVersions(hit.project_id)
+      const all = source === 'CurseForge'
+        ? await cfFiles(hit.project_id, fitVersion ? profile.version : '')
+        : await mrVersions(hit.project_id)
+      if (request !== detail.current) return
       setAllVersions(all)
       const filtered = all.filter((v) => {
         const okVer = !fitVersion || v.game_versions.includes(profile.version)
@@ -361,6 +374,7 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
       })
       setVersions(filtered)
     } catch (e) {
+      if (request !== detail.current) return
       setErr(errorText(e))
       setVersions([])
     }
@@ -371,7 +385,9 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
     setBusyId(v.id)
     setErr('')
     try {
-      const res = await installVersion(hit.project_id, v.id, profile.name, kind, allowMismatch)
+      const res = source === 'CurseForge'
+        ? await invoke<ContentInstall>('cf_add', { modId: Number(hit.project_id), fileId: Number(v.id), profile: profile.name, kind, allowMismatch })
+        : await installVersion(hit.project_id, v.id, profile.name, kind, allowMismatch)
       if (res.mismatch) {
         if (window.confirm(t('{details}\n\nУстановить всё равно?', { details: res.mismatch }))) {
           setBusyId('')
@@ -399,13 +415,21 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
   if (!profile) return null
 
   return (
-    <Modal title={t('Modrinth — {kind}', { kind: t(kindLabel[kind]) })} onClose={onClose} wide>
-      <div className="browser-bar">
+    <Modal title={t(kindLabel[kind])} onClose={onClose} wide>
+      <CatalogSwitch source={source} disabled={!!busyId} select={next => {
+          ++seq.current
+          ++detail.current
+          setSelected(null)
+          setHits(null)
+          setSource(next)
+          if (sort === 'follows') setSort('relevance')
+        }} />
+        <div className="browser-bar">
         <div className="search-box">
           <IconSearch size={16} />
           <input
             className="input"
-            placeholder={t('Поиск по Modrinth…')}
+            placeholder={t('Поиск по контенту…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void search(0) }}
@@ -415,7 +439,7 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
         <select className="input select-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="relevance">{t('По релевантности')}</option>
           <option value="downloads">{t('По скачиваниям')}</option>
-          <option value="follows">{t('По подписчикам')}</option>
+          {source === 'Modrinth' && <option value="follows">{t('По подписчикам')}</option>}
           <option value="newest">{t('Новые')}</option>
           <option value="updated">{t('Обновлённые')}</option>
         </select>
@@ -447,7 +471,7 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
                 <div className="list-main">
                   <div className="list-title">{h.title}</div>
                   <div className="list-sub">{h.description}</div>
-                  <div className="list-sub muted">{h.author || ''} · ↓ {h.downloads.toLocaleString('ru-RU')}</div>
+                  <div className="list-sub muted">{h.author && h.author + ' · '}↓ {h.downloads.toLocaleString('ru-RU')}</div>
                 </div>
               </button>
             ))
@@ -475,7 +499,7 @@ function ModrinthBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kin
                 <VersionPicker
                   hit={selected}
                   versions={versions.length ? versions : allVersions}
-                  filtered={versions.length > 0 || fitVersion}
+                  filtered={versions.length > 0}
                   busyId={busyId}
                   onInstall={(v) => void install(selected, v)}
                 />
@@ -504,7 +528,7 @@ function VersionPicker({ hit, versions, filtered, busyId, onInstall }: { hit: Mr
               {hit.title} · {v.game_versions.slice(0, 6).join(', ')}{v.game_versions.length > 6 ? '…' : ''} · {v.loaders.join(', ')}
             </div>
           </div>
-          <button className="btn btn-sm" disabled={busyId === v.id} onClick={() => onInstall(v)}>
+          <button className="btn btn-sm" disabled={!!busyId} onClick={() => onInstall(v)}>
             {busyId === v.id ? <Spinner /> : t('Установить')}
           </button>
         </div>

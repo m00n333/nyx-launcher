@@ -32,7 +32,19 @@ export interface GradientPreset {
   css: string
 }
 
-export interface Appearance {
+export const BUTTON_DEFAULTS = {
+  navColor: null as string | null,
+  navActive: null as string | null,
+  navRadius: null as number | null,
+  navIcon: 19,
+  playColor: null as string | null,
+  playRadius: null as number | null,
+  playHeight: null as number | null,
+  playLook: 'orbit' as 'orbit' | 'solid' | 'gradient',
+  playIcon: true,
+}
+
+export interface Appearance extends Readonly<typeof BUTTON_DEFAULTS> {
   uiStyle: InterfaceStyle
   skin: SkinId
   accent: string
@@ -157,6 +169,7 @@ export const GRADIENTS: GradientPreset[] = [
 ]
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  ...BUTTON_DEFAULTS,
   uiStyle: 'standard',
   skin: 'paper',
   accent: '#2f63e6',
@@ -346,6 +359,15 @@ export function normalizeAppearance(raw: unknown): Appearance {
   const cards: CardsMode = src.cards === 'grid' || src.cards === 'list' ? src.cards : DEFAULT_APPEARANCE.cards
 
   return {
+    navColor: optionalHex(src.navColor),
+    navActive: optionalHex(src.navActive),
+    navRadius: typeof src.navRadius === 'number' ? numberIn(src.navRadius, 0, 32, 12) : null,
+    navIcon: numberIn(src.navIcon, 15, 24, 19),
+    playColor: optionalHex(src.playColor),
+    playRadius: typeof src.playRadius === 'number' ? numberIn(src.playRadius, 0, 40, 12) : null,
+    playHeight: typeof src.playHeight === 'number' ? numberIn(src.playHeight, 44, 80, 56) : null,
+    playLook: src.playLook === 'solid' || src.playLook === 'gradient' ? src.playLook : 'orbit',
+    playIcon: src.playIcon !== false,
     uiStyle: uiStyle === 'game' || uiStyle === 'motion' ? uiStyle : DEFAULT_APPEARANCE.uiStyle,
     skin,
     accent,
@@ -420,6 +442,10 @@ export function applyAppearance(input: Appearance): void {
   const root = document.documentElement
   root.dataset.uiStyle = a.uiStyle
   root.dataset.skin = a.skin
+  root.dataset.navCustom = String(!!a.navColor)
+  root.dataset.navHighlight = String(!!a.navActive || !!a.navColor)
+  root.dataset.playLook = a.playLook
+  root.dataset.playIcon = String(a.playIcon)
   root.dataset.density = a.density
   root.dataset.sidebar = a.sidebar
   root.dataset.cards = a.cards
@@ -455,7 +481,23 @@ export function applyAppearance(input: Appearance): void {
       : mix(text, '#ffffff', 0.12)
     : mix(panel, '#000000', 0.85)
 
+  const play = a.playColor ?? accent
+  const playInk = accentInk(play)
+  const nav = a.navColor ?? railBg
+  const navText = a.navColor ? accentInk(nav) : railText
   const vars: Record<string, string> = {
+    '--nav-bg': nav,
+    '--nav-active': a.navActive ?? accent,
+    '--nav-active-ink': accentInk(a.navActive ?? accent),
+    '--nav-ink': navText,
+    '--nav-muted': mix(navText, nav, .32),
+    '--nav-radius': a.navRadius === null ? 'calc(var(--radius-sm) + 2px)' : px(a.navRadius),
+    '--nav-icon': px(a.navIcon),
+    '--play-color': play,
+    '--play-ink': playInk,
+    '--play-tone': mix(play, playInk === DARK_INK ? '#ffffff' : '#000000', .27),
+    '--play-radius': a.playRadius === null ? 'var(--radius)' : px(a.playRadius),
+    '--play-height': a.playHeight === null ? 'calc(var(--control-h) + 16px)' : px(a.playHeight),
     '--menu-align': a.menuAlign,
     '--actions-align': a.actionsAlign === 'center' ? 'center' : a.actionsAlign === 'right' ? 'flex-end' : 'flex-start',
     '--forms-align': a.formsAlign === 'center' ? 'center' : a.formsAlign === 'right' ? 'flex-end' : 'flex-start',
@@ -465,8 +507,8 @@ export function applyAppearance(input: Appearance): void {
     '--rail-faint': mix(railText, railBg, 0.5),
     '--rail-line': rgba(railText, 0.14),
     '--rail-hover': rgba(railText, 0.08),
-    '--rail-active': accent,
-    '--rail-active-ink': ink,
+    '--rail-active': a.navActive ?? accent,
+    '--rail-active-ink': accentInk(a.navActive ?? accent),
 
     '--bg': bg,
     '--bg-default': skin.bgDefault,

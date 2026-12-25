@@ -207,7 +207,7 @@ async fn search_slug(ctx: &Ctx, id: &str) -> Option<String> {
 /// The same on CurseForge (through the launcher's proxy), for a mod Modrinth does not have.
 async fn search_curseforge_id(ctx: &Ctx, id: &str) -> Option<u32> {
     let query = id.replace(['_', '-'], " ");
-    let hits = cf_search(
+    let (hits, _) = cf_search(
         query,
         "mod".into(),
         ctx.game_version.clone(),

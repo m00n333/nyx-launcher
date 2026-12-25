@@ -1,0 +1,51 @@
+import { useState } from 'react'
+import { invoke, mrSearch, type MrVersion, type MrSearchResult } from '../api'
+import { t } from '../i18n'
+
+const key = 'adequate.catalogSource'
+export type Source = 'Modrinth' | 'CurseForge'
+
+export function useCatalogSource() {
+  const [source, set] = useState<Source>(() => localStorage.getItem(key) === 'CurseForge' ? 'CurseForge' : 'Modrinth')
+  return [source, (next: Source) => { localStorage.setItem(key, next); set(next) }] as const
+}
+
+export function CatalogSwitch({ source, select, disabled }: { source: Source; select: (s: Source) => void; disabled: boolean }) {
+  return <div role="group" aria-label={t('Каталог')} className="catalog-switch">
+    {(['Modrinth', 'CurseForge'] as const).map(name => (
+      <button type="button" key={name} aria-pressed={source === name} disabled={disabled}
+        onClick={() => { if (source !== name) select(name) }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          {name === 'Modrinth'
+            ? <path fill="currentColor" d="M12 1a11 11 0 0 0-9 17.3l3-3A7 7 0 1 1 9 18l-3 3A11 11 0 1 0 12 1M6 12a6 6 0 0 1 11-3l-4 4-2-2-4 4z"/>
+            : <path fill="currentColor" d="M1 6h14l2-3h6l-3 8-6 2v3l4 4H5l4-4v-3Q3 12 1 6"/>}
+        </svg>{name}
+      </button>
+    ))}
+  </div>
+}
+
+interface Project { id: number; slug: string; name: string; summary: string; logo: string; downloads: number }
+interface FileInfo { id: number; name: string; game_versions: string[]; loaders: string[]; date: string; release: number; server_pack: boolean; file_name: string }
+
+export async function catalogSearch(source: Source, ...args: Parameters<typeof mrSearch>): Promise<MrSearchResult> {
+  if (source === 'Modrinth') return mrSearch(...args)
+  const [query, kind, opts] = args
+  const [hits, total_hits] = await invoke<[Project[], number]>('cf_catalog', {
+    query, kind, gameVersion: opts?.gameVersion ?? '', loader: opts?.loader ?? '',
+    offset: opts?.offset ?? 0, sort: opts?.sort ?? 'relevance',
+  })
+  return { total_hits, hits: hits.map(h => ({
+    project_id: String(h.id), slug: h.slug, title: h.name, description: h.summary,
+    downloads: h.downloads, icon_url: h.logo || null,
+  })) }
+}
+
+export async function cfFiles(project: string, gameVersion = ''): Promise<MrVersion[]> {
+  const files = await invoke<FileInfo[]>('cf_versions', { modId: Number(project), gameVersion })
+  return files.filter(f => !f.server_pack && f.id > 0).map(f => ({
+    id: String(f.id), project_id: project, name: f.name || f.file_name, version_number: '',
+    version_type: ['', 'release', 'beta', 'alpha'][f.release] ?? '', date_published: f.date,
+    game_versions: f.game_versions, loaders: f.loaders.map(l => l.toLowerCase()), files: [], dependencies: [],
+  }))
+}

@@ -1,6 +1,6 @@
 [package]
 name = "nyx-launcher"
-version = "0.1.3"
+version = "0.1.4"
 description = "Nyx Launcher — автономный лаунчер Minecraft"
 authors = ["Nyx Launcher contributors"]
 edition = "2021"

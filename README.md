@@ -10,11 +10,12 @@ Create instances, install mods and manage game versions. Nyx has no built-in sto
 - Vanilla Minecraft versions from Mojang, plus Fabric, Quilt, Forge and NeoForge loaders.
 - Microsoft sign-in in the system browser (the password is typed only on Microsoft's site),
   plus offline and third-party Yggdrasil accounts.
-- Mods and modpacks from [Modrinth](https://modrinth.com) (direct API access, no proxy).
+- Mods, modpacks, resource packs, shaders and data packs from [Modrinth](https://modrinth.com) and [CurseForge](https://www.curseforge.com/minecraft). The catalog remembers the selected source. CurseForge queries use the public `api.curse.tools` mirror.
 - Java runtime detection, download and management.
 - Skins and capes for Microsoft accounts.
 - Worlds, servers and per-profile settings (memory, Java, JVM arguments).
 - 12 interface languages, six color themes and three interface styles.
+- In **0.1.4 Super**, open **Settings → Appearance → Buttons** to customize navigation colors, icons and the Play button's height, corners and fill. Theme exports include these settings.
 
 ![Nyx Launcher builds screen with sample data in the Midnight theme](.github/launcher.webp)
 

@@ -1,5 +1,6 @@
 import {
   ACCENTS,
+  BUTTON_DEFAULTS,
   DEFAULT_APPEARANCE,
   GRADIENTS,
   SKINS,
@@ -15,7 +16,7 @@ import {
   type SidebarMode,
 } from '../../appearance'
 import { t } from '../../i18n'
-import { IconCheck, IconTrash, IconUpload } from '../../icons'
+import { IconPlay, IconCheck, IconTrash, IconUpload } from '../../icons'
 import { RangeField, SegmentedControl, ThemeColorField } from './controls'
 
 export interface PanelProps {
@@ -531,4 +532,46 @@ export function LayoutPanel({ a, update }: PanelProps) {
       </div>
     </>
   )
+}
+
+const pixels = (v: number) => `${v} px`
+
+export function ButtonsPanel({ a, update }: PanelProps) {
+  return <>
+    <div className="appearance-block">
+      <div className="section-title-row">
+        <div className="appearance-label">{t('Меню')}</div>
+        <button className="btn btn-sm btn-ghost" onClick={() => update(BUTTON_DEFAULTS)}>{t('Сбросить кнопки')}</button>
+      </div>
+      <div className="theme-colors">
+        <ThemeColorField label={t('Фон меню')} value={a.navColor}
+          themeValue={getComputedStyle(document.documentElement).getPropertyValue('--rail').trim() || '#111111'}
+          onChange={navColor => update({ navColor })} />
+        <ThemeColorField label={t('Активный раздел')} value={a.navActive}
+          themeValue={a.accent} onChange={navActive => update({ navActive })} />
+      </div>
+      <RangeField label={t('Размер значков')} value={a.navIcon} min={15} max={24} format={pixels} onChange={navIcon => update({ navIcon })} />
+      <RangeField label={t('Радиус углов')} value={a.navRadius ?? Math.round(a.radius * 2 / 3) + 2}
+        min={0} max={32} format={pixels} onChange={navRadius => update({ navRadius })} />
+    </div>
+    <div className="appearance-block">
+      <div className="appearance-label">{t('Играть')}</div>
+      <div className="launch-sample" aria-hidden="true">
+        <span className="btn btn-lg hero-play play-cta">
+          <span className="play-cta-emblem"><IconPlay size={20} /></span>
+          <span className="play-cta-title">{t('Играть')}</span>
+        </span>
+      </div>
+      <SegmentedControl<Appearance['playLook']> label={t('Играть')} value={a.playLook}
+        options={[{ id: 'orbit', label: 'Орбита' }, { id: 'solid', label: 'Однотонная' }, { id: 'gradient', label: 'Градиент' }]}
+        onChange={playLook => update({ playLook })} />
+      <ThemeColorField label={t('Акцентный цвет')} value={a.playColor} themeValue={a.accent} onChange={playColor => update({ playColor })} />
+      <RangeField label={t('Высота кнопки')} value={a.playHeight ?? ({ compact: 52, standard: 56, spacious: 60 })[a.density]}
+        min={44} max={80} format={pixels} onChange={playHeight => update({ playHeight })} />
+      <RangeField label={t('Радиус углов')} value={a.playRadius ?? a.radius}
+        min={0} max={40} format={pixels} onChange={playRadius => update({ playRadius })} />
+      <label className="check"><input type="checkbox" checked={a.playIcon}
+        onChange={e => update({ playIcon: e.target.checked })} />{t('Значок запуска')}</label>
+    </div>
+  </>
 }

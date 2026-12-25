@@ -151,3 +151,69 @@ pub async fn install_version(
     )
     .await
 }
+
+#[tauri::command]
+pub async fn cf_catalog(
+    query: String,
+    kind: String,
+    game_version: String,
+    loader: String,
+    offset: u32,
+    sort: String,
+) -> Result<(Vec<engine::CfHit>, u64), String> {
+    let order = match sort.as_str() {
+        "downloads" => 6,
+        "updated" => 3,
+        "newest" => 11,
+        _ if query.is_empty() => 2,
+        _ => 1,
+    };
+    engine::cf_search(query, kind, game_version, loader, offset, 20, order).await
+}
+
+#[tauri::command]
+pub async fn cf_versions(
+    mod_id: u32,
+    game_version: String,
+) -> Result<Vec<engine::CfFileInfo>, String> {
+    engine::cf_files(mod_id, game_version).await
+}
+
+#[tauri::command]
+pub async fn cf_add(
+    app: tauri::AppHandle,
+    mod_id: u32,
+    file_id: u64,
+    profile: String,
+    kind: String,
+    allow_mismatch: bool,
+) -> Result<engine::ContentInstall, String> {
+    if !matches!(
+        kind.as_str(),
+        "mod" | "resourcepack" | "shader" | "datapack"
+    ) {
+        return Err("Invalid content kind".into());
+    }
+    engine::refuse_author_locked(&profile, &kind)?;
+    engine::cf_install(
+        app,
+        engine::CfInstallReq {
+            mod_id,
+            file_id: Some(file_id),
+            profile,
+            kind,
+            allow_mismatch,
+            game_version: String::new(),
+        },
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn cf_add_pack(
+    app: tauri::AppHandle,
+    mod_id: u32,
+    file_id: u64,
+) -> Result<engine::Profile, String> {
+    engine::cf_install_modpack(app, mod_id, Some(file_id)).await
+}

@@ -1,0 +1,40 @@
+import { expect, test } from 'bun:test'
+import { BUTTON_DEFAULTS, normalizeAppearance } from '../src/appearance'
+import { parseThemeFile, serializeTheme } from '../src/screens/appearance/themeFile'
+import { catalogSearch, cfFiles } from '../src/screens/CatalogSwitch'
+
+test('legacy themes inherit controls and keep their original style', () => {
+  const theme = parseThemeFile(JSON.stringify({ format: 'nodra-theme', version: 1, appearance: { uiStyle: 'simple', radius: 15 } }))
+  expect(theme).toMatchObject({ ...BUTTON_DEFAULTS, uiStyle: 'motion', radius: 15 })
+})
+
+test('custom controls survive theme export and reset independently', () => {
+  const a = normalizeAppearance({ skin: 'aurora', navColor: '#102030', playIcon: false, playLook: 'gradient', playHeight: 72, navRadius: 24, playColor: '#123456' })
+  expect(parseThemeFile(serializeTheme(a))).toEqual(a)
+  expect(normalizeAppearance({ ...a, ...BUTTON_DEFAULTS })).toMatchObject({ skin: 'aurora', ...BUTTON_DEFAULTS })
+})
+
+test('a malformed theme cannot inject CSS or hide launch controls', () => {
+  expect(normalizeAppearance({ playColor: 'url(remote)', playHeight: 0, navIcon: 900, playLook: 'bad', navRadius: -5 }))
+    .toMatchObject({ playColor: null, playHeight: 44, navIcon: 24, playLook: 'orbit', navRadius: 0 })
+})
+
+test('CurseForge preserves filters, page offset and numeric file identity', async () => {
+  const calls = []
+  globalThis.window = { __TAURI_INTERNALS__: { invoke: async (cmd, args) => {
+    calls.push([cmd, args])
+    return cmd === 'cf_catalog'
+      ? [[{ id: 7, name: 'Example', summary: 'Mod', slug: 'example', downloads: 42 }], 101]
+      : [{ id: 9, server_pack: true }, { id: 10, loaders: ['NeoForge'], game_versions: ['1.21.4'], release: 2, file_name: 'example.jar' }]
+  } } }
+  try {
+    const result = await catalogSearch('CurseForge', 'abc', 'mod', { gameVersion: '1.21.4', loader: 'neoforge', offset: 20 })
+    expect(result.hits[0].project_id).toBe('7')
+    expect(result.total_hits).toBe(101)
+    expect(calls[0]).toEqual(['cf_catalog', { query: 'abc', kind: 'mod', loader: 'neoforge', gameVersion: '1.21.4', offset: 20, sort: 'relevance' }])
+    const files = await cfFiles('7', '1.21.4')
+    expect(files).toHaveLength(1)
+    expect(files[0]).toMatchObject({ id: '10', project_id: '7', version_type: 'beta', loaders: ['neoforge'] })
+    expect(calls[1]).toEqual(['cf_versions', { modId: 7, gameVersion: '1.21.4' }])
+  } finally { delete globalThis.window }
+})
