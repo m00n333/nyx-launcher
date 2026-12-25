@@ -11,7 +11,7 @@ use super::pipeline::plan::{
 };
 use super::pipeline::progress::Board;
 use crate::engine::*;
-use futures::StreamExt;
+use futures::{StreamExt, TryStreamExt};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -25,8 +25,8 @@ pub(crate) const MANIFEST_TTL: Duration = Duration::from_secs(5 * 60);
 const LOADER_TTL: Duration = Duration::from_secs(24 * 3600);
 /// Assets are thousands of tiny files where request concurrency, not bandwidth,
 /// is the limit; libraries are few and large.
-const PARALLEL_LIBS: usize = 24;
-const PARALLEL_ASSETS: usize = 64;
+const PARALLEL_LIBS: usize = 12;
+const PARALLEL_ASSETS: usize = 32;
 
 /// Turns an installer run into something a player can act on: its exit code
 /// says nothing, while the last lines it printed name the blocked host or the
@@ -107,9 +107,8 @@ async fn fetch_libs(
     to: f32,
     title: &str,
 ) -> Result<(), String> {
-    let total = jobs.len().max(1);
     let done = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let step = (total / 12).max(1);
+
     // Each task owns its data: borrowing from the slice would make the future
     // non-'static, which a Tauri command cannot hold.
     let mut seen: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
@@ -120,14 +119,18 @@ async fn fetch_libs(
         .collect();
     // The last few libraries get a second try over the other route if they hang (core/hedge.rs).
     let tail = Tail::new(items.len());
-    let results: Vec<Result<(), String>> =
+    let total = items.len().max(1);
+    let step = (total / 100).max(1);
+    let stop = launch_cancel_flag();
+    or_cancel(
         futures::stream::iter(items.into_iter().map(|(url, path, sha1, size)| {
             let done = done.clone();
             let app = app.clone();
             let title = title.to_string();
             let tail = tail.clone();
             async move {
-                let r = download_verify_hedged(&url, &path, sha1.as_deref(), size, &tail).await;
+                check_cancel()?;
+                download_verify_hedged(&url, &path, sha1.as_deref(), size, &tail).await?;
                 tail.finished();
                 let d = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
                 if d.is_multiple_of(step) || d == total {
@@ -135,18 +138,17 @@ async fn fetch_libs(
                         &app,
                         "files",
                         from + (to - from) * (d as f32 / total as f32),
-                        &title,
+                        &format!("{title} {d}/{total}"),
                     );
                 }
-                r
+                Ok::<(), String>(())
             }
         }))
         .buffer_unordered(PARALLEL_LIBS)
-        .collect()
-        .await;
-    for r in results {
-        r?;
-    }
+        .try_collect::<Vec<_>>(),
+        stop.as_deref(),
+    )
+    .await??;
     Ok(())
 }
 
@@ -1559,7 +1561,9 @@ pub(crate) fn prepare_version(
             let m = meta.get().await?;
             work_begins();
             match mode {
-                Mode::Check => assets_in_place(&m.root, &m.vjson),
+                Mode::Check => spawn_blocking_held(move |_| assets_in_place(&m.root, &m.vjson))
+                    .await
+                    .map_err(|e| e.to_string())?,
                 Mode::Fetch => ensure_assets(&app, &m.root, &m.vjson, &m.vid).await,
             }
         })
@@ -1672,6 +1676,22 @@ pub(crate) fn prepare_version(
     Node::from_future(all)
 }
 
+fn asset_hash(v: &Value) -> Option<&str> {
+    v["hash"]
+        .as_str()
+        .filter(|h| h.len() == 40 && h.bytes().all(|c| c.is_ascii_hexdigit()))
+}
+
+fn asset_missing(path: &Path, hash: &str, size: Option<u64>, deep: bool) -> bool {
+    let Ok(md) = std::fs::metadata(path) else {
+        return true;
+    };
+    !md.is_file()
+        || md.len() == 0
+        || size.is_some_and(|want| md.len() != want)
+        || (deep && !hash_matches(path, &Sum::Sha1(hash)))
+}
+
 /// The assets of a version as they are on disk, without fetching: the index and its done-marker
 /// must be there, and the laid-out folder of an old virtual index.
 fn assets_in_place(root: &Path, vjson: &Value) -> Result<Option<PathBuf>, String> {
@@ -1691,6 +1711,21 @@ fn assets_in_place(root: &Path, vjson: &Value) -> Result<Option<PathBuf>, String
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or_else(|| NOT_READY.to_string())?;
+    let objects = aidx["objects"]
+        .as_object()
+        .ok_or_else(|| NOT_READY.to_string())?;
+    let base = root.join("assets/objects");
+    for v in objects.values() {
+        let hash = asset_hash(v).ok_or_else(|| NOT_READY.to_string())?;
+        if asset_missing(
+            &base.join(&hash[..2]).join(hash),
+            hash,
+            v["size"].as_u64(),
+            false,
+        ) {
+            return Err(NOT_READY.into());
+        }
+    }
     if !assets_are_virtual(&aidx) {
         return Ok(None);
     }
@@ -2367,48 +2402,41 @@ pub(crate) async fn ensure_assets(
         .join("assets/indexes")
         .join(format!("{}.json", aidx_id));
     let aidx = get_json_immutable(aidx_url, &idx_path).await?;
-    // Marker avoids walking the whole object store (thousands of files) on every
-    // launch once the index has been fully downloaded.
     let done_marker = root
         .join("assets/indexes")
         .join(format!("{}.done", aidx_id));
-    if !done_marker.exists() || deep_verify() {
-        let objects: Vec<(String, String, Option<u64>)> = aidx["objects"]
+    {
+        let objects: Vec<_> = aidx["objects"]
             .as_object()
-            .map(|o| {
-                o.values()
-                    .filter_map(|v| {
-                        let h = v["hash"].as_str()?;
-                        Some((h.get(0..2)?.to_string(), h.to_string(), v["size"].as_u64()))
-                    })
-                    .collect()
+            .ok_or("Нет списка ресурсов Minecraft")?
+            .values()
+            .map(|v| {
+                let h = asset_hash(v).ok_or("Неверный хеш ресурса Minecraft")?;
+                Ok::<_, String>((h[..2].to_owned(), h.to_owned(), v["size"].as_u64()))
             })
-            .unwrap_or_default();
+            .collect::<Result<_, _>>()?;
         let total_a = objects.len().max(1);
         // One blocking pass over the store collects what is missing before any
-        // async task is spawned; deep verify also rejects truncated objects.
+        // async task is spawned. Repair mode additionally verifies hashes.
         let obj_root = root.join("assets/objects");
         let deep = deep_verify();
         // Several index entries can point at one object: downloading the same
         // destination twice in parallel is a race, not extra work.
-        let missing: Vec<(String, String)> = spawn_blocking_held(move |_| {
+        let missing: Vec<_> = spawn_blocking_held(move |_| {
             let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
             objects
                 .into_iter()
                 .filter(|(_, hash, _)| seen.insert(hash.clone()))
                 .filter(|(pre, hash, size)| {
-                    let Ok(md) = std::fs::metadata(obj_root.join(pre).join(hash)) else {
-                        return true;
-                    };
-                    deep && size.is_some_and(|want| md.len() != want)
+                    asset_missing(&obj_root.join(pre).join(hash), hash, *size, deep)
                 })
-                .map(|(pre, hash, _)| (pre, hash))
                 .collect()
         })
         .await
         .map_err(|e| e.to_string())?;
         let need = missing.len();
         if need > 0 {
+            let _ = std::fs::remove_file(&done_marker);
             emit(
                 app,
                 "assets",
@@ -2425,7 +2453,7 @@ pub(crate) async fn ensure_assets(
         // How many objects go at once: 16 to begin with, more while the line holds, back to 16 at
         // the first 429 or dropped connection (core/pace.rs).
         let pace = Pace::new(PARALLEL_ASSETS);
-        let failed: Vec<bool> = futures::stream::iter(missing.into_iter().map(|(pre, hash)| {
+        let mut pending = futures::stream::iter(missing.into_iter().map(|(pre, hash, size)| {
             let root = root_c.clone();
             let done = done.clone();
             let app = app.clone();
@@ -2448,7 +2476,7 @@ pub(crate) async fn ensure_assets(
                     &format!("{}/{}/{}", RESOURCES, pre, hash),
                     &dest,
                     Some(Sum::Sha1(&hash)),
-                    None,
+                    size,
                     &tail,
                 )
                 .await;
@@ -2471,10 +2499,24 @@ pub(crate) async fn ensure_assets(
                 bad
             }
         }))
-        .buffer_unordered(PARALLEL_ASSETS)
-        .collect::<Vec<_>>()
-        .await;
-        let lost = failed.iter().filter(|b| **b).count();
+        .buffer_unordered(PARALLEL_ASSETS);
+        let stop = launch_cancel_flag();
+        let mut consecutive = 0;
+        let mut lost = need;
+        while let Some(bad) = or_cancel(pending.next(), stop.as_deref()).await? {
+            if bad {
+                consecutive += 1;
+                // Avoid repeating the same outage for thousands of optional sounds.
+                if consecutive >= 16 {
+                    break;
+                }
+            } else {
+                consecutive = 0;
+                lost -= 1;
+            }
+        }
+        drop(pending);
+        check_cancel()?;
         if lost == 0 {
             let _ = std::fs::write(&done_marker, b"ok");
         }
@@ -2859,6 +2901,31 @@ e";
             !assets_are_virtual(&serde_json::json!({ "objects": {} })),
             "1.7.10 и новее читают object store"
         );
+    }
+
+    #[test]
+    fn a_marker_does_not_hide_missing_or_truncated_assets() {
+        let root = std::env::temp_dir().join(format!("nyx-asset-marker-{}", std::process::id()));
+        let idx = root.join("assets/indexes");
+        let hash = "aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d";
+        let path = root.join("assets/objects/aa").join(hash);
+        std::fs::create_dir_all(&idx).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let v = serde_json::json!({"assetIndex":{"id":"test"}});
+        std::fs::write(idx.join("test.done"), b"ok").unwrap();
+        std::fs::write(
+            idx.join("test.json"),
+            serde_json::json!({"objects":{"item":{"hash":hash,"size":5}}}).to_string(),
+        )
+        .unwrap();
+        std::fs::write(&path, b"hello").unwrap();
+        assert!(assets_in_place(&root, &v).is_ok());
+        assert!(!asset_missing(&path, hash, Some(5), true));
+        std::fs::write(&path, b"hell").unwrap();
+        assert!(assets_in_place(&root, &v).is_err());
+        std::fs::remove_file(path).unwrap();
+        assert!(assets_in_place(&root, &v).is_err());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

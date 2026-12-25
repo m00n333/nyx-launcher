@@ -366,6 +366,43 @@ pub(crate) fn cf_relation(t: u64) -> &'static str {
     }
 }
 
+// A required dependency can pin only a version. Resolve those IDs in one
+// batch before deduplication, which uses project IDs, never version IDs.
+pub(crate) async fn resolved_mr_deps(version: &Value) -> Vec<RawDep> {
+    let ids: Vec<String> = version["dependencies"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| {
+            d["dependency_type"] == "required" && d["project_id"].as_str().unwrap_or("").is_empty()
+        })
+        .filter_map(|d| {
+            d["version_id"]
+                .as_str()
+                .filter(|id| modrinth_id_ok(id))
+                .map(str::to_owned)
+        })
+        .take(MAX_NODES)
+        .collect();
+    if ids.is_empty() {
+        return mr_deps(version);
+    }
+    let versions = bulk_versions(&ids).await;
+    deps_with_pins(version, &versions)
+}
+
+fn deps_with_pins(version: &Value, versions: &HashMap<String, Value>) -> Vec<RawDep> {
+    let mut data = serde_json::json!({"dependencies":version["dependencies"]});
+    for d in data["dependencies"].as_array_mut().into_iter().flatten() {
+        if d["dependency_type"] == "required" && d["project_id"].as_str().unwrap_or("").is_empty() {
+            if let Some(v) = d["version_id"].as_str().and_then(|id| versions.get(id)) {
+                d["project_id"] = v["project_id"].clone();
+            }
+        }
+    }
+    mr_deps(&data)
+}
+
 pub(crate) fn mr_deps(version: &Value) -> Vec<RawDep> {
     let mut out = vec![];
     for d in version["dependencies"].as_array().into_iter().flatten() {
@@ -644,10 +681,22 @@ async fn pick_modrinth(ctx: &Ctx, project_id: &str, version_id: &str) -> Result<
     let meta = fetch_project_meta(project_id).await;
     Ok(Pick {
         node: mr_node(project_id, &meta, &version),
-        deps: mr_deps(&version),
+        deps: resolved_mr_deps(&version).await,
         raw: version,
         kind: ctx.kind.clone(),
     })
+}
+
+fn compatible_cf_file(files: &[Value], ctx: &Ctx) -> Option<Value> {
+    files
+        .iter()
+        .filter(|f| {
+            f["isAvailable"] != false
+                && f["isServerPack"] != true
+                && cf_file_fits(f, &ctx.game_version, &ctx.loaders, &ctx.bridge)
+        })
+        .min_by_key(|f| !cf_file_fits(f, &ctx.game_version, &ctx.loaders, &[]))
+        .cloned()
 }
 
 async fn pick_curseforge(ctx: &Ctx, mod_id: u32, file_id: Option<u64>) -> Result<Pick, String> {
@@ -658,7 +707,7 @@ async fn pick_curseforge(ctx: &Ctx, mod_id: u32, file_id: Option<u64>) -> Result
             .await
             .ok()
             .map(|j| j["data"].clone())
-            .filter(|f| cf_file_fits(f, &ctx.game_version, &ctx.loaders, &ctx.bridge)),
+            .and_then(|f| compatible_cf_file(&[f], ctx)),
         None => None,
     };
     let file = match pinned {
@@ -669,20 +718,21 @@ async fn pick_curseforge(ctx: &Ctx, mod_id: u32, file_id: Option<u64>) -> Result
             } else {
                 0
             };
-            cf_files_for(mod_id, &ctx.game_version, lt)
-                .await?
-                .into_iter()
-                .next()
-                .ok_or_else(|| {
-                    format!(
-                        "нет файла под {} на CurseForge",
-                        if ctx.game_version.is_empty() {
-                            "эту сборку"
-                        } else {
-                            &ctx.game_version
-                        }
-                    )
-                })?
+            let files = cf_files_for(mod_id, &ctx.game_version, lt).await?;
+            let mut best = compatible_cf_file(&files, ctx);
+            if best.is_none() && lt != 0 {
+                best = compatible_cf_file(&cf_files_for(mod_id, &ctx.game_version, 0).await?, ctx);
+            }
+            best.ok_or_else(|| {
+                format!(
+                    "нет файла под {} на CurseForge",
+                    if ctx.game_version.is_empty() {
+                        "эту сборку"
+                    } else {
+                        &ctx.game_version
+                    }
+                )
+            })?
         }
     };
     let (title, icon) = match cf_get(&format!("v1/mods/{}", mod_id), &[]).await {
@@ -1173,16 +1223,21 @@ pub(crate) async fn install_required(ctx: &Ctx, deps: Vec<RawDep>) -> Vec<String
                     }
                     to_install.push(p);
                 }
-                Err(_) => {
-                    let title = fetch_project_meta(&dep.project_id).await.1;
+                Err(reason) => {
+                    let title = if dep.source == "curseforge" {
+                        String::new()
+                    } else {
+                        fetch_project_meta(&dep.project_id).await.1
+                    };
                     if installed.has_as(kind, &dep.project_id, &title) {
                         continue;
                     }
-                    missed.push(if title.is_empty() {
-                        dep.project_id.clone()
+                    let name = if title.is_empty() {
+                        &dep.project_id
                     } else {
-                        title
-                    });
+                        &title
+                    };
+                    missed.push(format!("{name} ({reason})"));
                 }
             }
         }
@@ -3491,6 +3546,44 @@ mod tests {
             "skip",
             "relationType 4 is a tool, not a dependency"
         );
+    }
+
+    #[test]
+    fn cf_dependency_prefers_native_available_client_file() {
+        let ctx = Ctx {
+            profile: String::new(),
+            kind: "mod".into(),
+            game_version: "1.20.1".into(),
+            loader_id: "forge".into(),
+            loaders: vec!["forge".into()],
+            bridge: vec!["fabric".into()],
+        };
+        let files = [
+            json!({"gameVersions":["1.20.2","Forge"]}),
+            json!({"gameVersions":["1.20.1","Forge"],"isAvailable":false}),
+            json!({"gameVersions":["1.20.1","Forge"],"isServerPack":true}),
+            json!({"gameVersions":["1.20.1","Fabric"]}),
+            json!({"gameVersions":["1.20.1","Forge"]}),
+        ];
+        assert_eq!(compatible_cf_file(&files, &ctx), Some(files[4].clone()));
+        assert_eq!(
+            compatible_cf_file(&files[..4], &ctx),
+            Some(files[3].clone())
+        );
+    }
+
+    #[test]
+    fn resolves_version_only_dependencies_without_replacing_explicit_ids() {
+        let pins = HashMap::from([("a1234567".to_owned(), json!({"project_id":"pinned"}))]);
+        let deps = deps_with_pins(
+            &json!({"dependencies":[
+                {"dependency_type":"required","version_id":"a1234567","project_id":null},
+                {"dependency_type":"required","version_id":"a1234567","project_id":"explicit"}
+            ]}),
+            &pins,
+        );
+        assert_eq!(deps[0].project_id, "pinned");
+        assert_eq!(deps[1].project_id, "explicit");
     }
 
     #[test]

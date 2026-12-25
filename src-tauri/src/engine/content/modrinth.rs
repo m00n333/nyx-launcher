@@ -815,7 +815,7 @@ pub(crate) async fn resolve_deps(
         loaders: loaders.to_vec(),
         bridge: bridge.to_vec(),
     };
-    let deps = mr_deps(&serde_json::json!({ "dependencies": initial }));
+    let deps = resolved_mr_deps(&serde_json::json!({ "dependencies": initial })).await;
     install_required(&ctx, deps).await
 }
 
@@ -913,10 +913,7 @@ async fn install_content_job(
         )
         .await;
         if !missed.is_empty() {
-            warning = format!(
-                "не нашлось зависимостей под эту версию: {}",
-                missed.join(", ")
-            );
+            warning = format!("Не удалось установить зависимости: {}", missed.join(", "));
         }
     }
     job.emit(app, 100.0, "Установлено");
@@ -1004,18 +1001,10 @@ async fn install_version_job(
     .await?;
     let mut warning = String::new();
     if kind == "mod" {
-        let gv = ver["game_versions"]
-            .as_array()
-            .and_then(|a| a.first())
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let missed = resolve_deps(&profile, &gv, &loaders, &bridge, &ver["dependencies"]).await;
+        let missed =
+            resolve_deps(&profile, &build_gv, &loaders, &bridge, &ver["dependencies"]).await;
         if !missed.is_empty() {
-            warning = format!(
-                "не нашлось зависимостей под эту версию: {}",
-                missed.join(", ")
-            );
+            warning = format!("Не удалось установить зависимости: {}", missed.join(", "));
         }
     }
     job.emit(app, 100.0, "Установлено");

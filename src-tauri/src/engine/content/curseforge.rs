@@ -638,10 +638,7 @@ async fn cf_install_job(
         let ctx = ctx_of(&profile, &kind);
         let missed = install_required(&ctx, cf_deps(file)).await;
         if !missed.is_empty() {
-            warning = format!(
-                "не нашлось зависимостей под эту версию: {}",
-                missed.join(", ")
-            );
+            warning = format!("Не удалось установить зависимости: {}", missed.join(", "));
         }
     }
     job.emit(app, 100.0, "Установлено");

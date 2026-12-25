@@ -1195,10 +1195,26 @@ fn catalog_cdn(url: &str) -> bool {
     })
 }
 
+fn game_cdn(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| {
+        u.scheme() == "https"
+            && u.port().is_none()
+            && matches!(
+                u.host_str(),
+                Some(
+                    "resources.download.minecraft.net"
+                        | "libraries.minecraft.net"
+                        | "piston-data.mojang.com"
+                        | "launcher.mojang.com"
+                )
+            )
+    })
+}
+
 // A modpack already downloads many files concurrently. Only one can fan out;
 // other downloads keep their normal single stream without waiting for a slot.
 static CATALOG_RANGES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
-const CATALOG_MIN_BYTES: u64 = 2 * 1024 * 1024;
+const CATALOG_MIN_BYTES: u64 = 512 * 1024;
 
 async fn fetch_via(
     url: &str,
@@ -1219,7 +1235,9 @@ async fn fetch_via(
     let _cleanup = PartGuard(part.clone());
     let mut last = String::new();
     let mut resume_from: u64 = 0;
-    let catalog = catalog_cdn(url);
+    let game = game_cdn(url);
+    let catalog = catalog_cdn(url) || game;
+    let mut continuations = 0;
     let checked = catalog && sum.is_some_and(|s| s.is_usable());
     if checked
         && !via.spare
@@ -1238,7 +1256,7 @@ async fn fetch_via(
         routes.rotate_left(1);
     }
     let verified = sum.is_some() || size.is_some();
-    for round in 0..=EXTRA_ROUNDS {
+    for round in 0..=if game { 0 } else { EXTRA_ROUNDS } {
         if round > 0 {
             if !worth_another_round(&last) {
                 break;
@@ -1265,7 +1283,7 @@ async fn fetch_via(
                     cancel,
                     resume_from,
                     on,
-                    if catalog && (round > 0 || attempt > 1) {
+                    if catalog && (round > 0 || attempt > 1 || resume_from > 0) {
                         range_client()
                     } else if via.spare {
                         spare_client()
@@ -1286,14 +1304,8 @@ async fn fetch_via(
                         continue;
                     }
                     Err(e) => {
-                        /*
-                         * Оборванную закачку большого файла оставляем на диске и
-                         * продолжаем с того же места: сборка весит гигабайты, и
-                         * обрыв на девяноста процентах не должен стоить полного
-                         * повтора. Всё остальное — мелочь, для которой докачка
-                         * дороже обычного перекачивания, и битый хвост в ней
-                         * опаснее: файл дописался бы поверх чужого начала.
-                         */
+                        // Only keep small partial downloads when we can verify the complete file.
+                        let previous = resume_from;
                         let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
                         resume_from = if checked
                             && have >= 8192
@@ -1314,6 +1326,17 @@ async fn fetch_via(
                             super::pace::pressure();
                         }
                         last = e;
+                        if checked
+                            && resume_from >= previous + 8192
+                            && continuations < 16
+                            && !is_throttled(&last)
+                            && !cancelled(cancel)
+                        {
+                            continuations += 1;
+                            or_cancel(tokio::time::sleep(Duration::from_millis(100)), cancel)
+                                .await?;
+                            continue;
+                        }
                     }
                 }
                 // A cancelled download must not be retried: three mirrors × three
@@ -1947,20 +1970,15 @@ async fn fetch_span(
     let mut at = start;
     let mut last = String::new();
     let mut attempt = 1;
+    let mut continuations = 0;
+    let cdn = catalog_cdn(url) || game_cdn(url);
     while attempt <= TRIES {
-        let req = if catalog_cdn(url) {
-            range_client()
-        } else {
-            client()
-        }
-        .get(url)
-        .header("Range", format!("bytes={}-{}", at, end - 1));
+        let previous = at;
+        let req = if cdn { range_client() } else { client() }
+            .get(url)
+            .header("Range", format!("bytes={}-{}", at, end - 1));
         let mut paused = false;
-        let wait = if catalog_cdn(url) {
-            stall_limit()
-        } else {
-            header_limit()
-        };
+        let wait = if cdn { stall_limit() } else { header_limit() };
         let response = tokio::time::timeout(wait, or_pause(req.send(), cancel))
             .await
             .map_err(|_| SpanErr::Failed(stalled(url)))?;
@@ -2034,7 +2052,7 @@ async fn fetch_span(
         // A CDN may reject just Range requests. Drop the other spans promptly
         // and try a regular GET rather than waiting for three stalled attempts.
         if !paused
-            && catalog_cdn(url)
+            && cdn
             && (is_stall(&last) || last.contains("403 Forbidden") || last.contains("404 Not Found"))
         {
             return Err(SpanErr::Unsupported);
@@ -2047,6 +2065,12 @@ async fn fetch_span(
         }
         if cancelled(cancel) {
             return Err(SpanErr::Failed(CANCELLED.into()));
+        }
+        // A server may repeatedly cut a response while still honoring Range.
+        if at - previous >= 8192 && continuations < 64 && !is_throttled(&last) {
+            continuations += 1;
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            continue;
         }
         if attempt < TRIES {
             tokio::time::sleep(retry_pause(attempt, &last)).await;
@@ -2401,6 +2425,24 @@ mod tests {
             download_checked(url, &path, Some(hash), Some(size)).await?;
             assert!(hash_matches(&path, &hash));
             println!("{name}: {size} bytes verified in {:?}", start.elapsed());
+            std::fs::remove_file(path).unwrap();
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[ignore = "downloads two files from Mojang's Minecraft 1.20.1 manifest"]
+    async fn live_game_files() -> Result<(), String> {
+        for (name,url,sha1,size) in [
+            ("library","https://libraries.minecraft.net/ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.jar","1227f9e0666314f9de41477e3ec277e542ed7f7b",1330045),
+            ("asset","https://resources.download.minecraft.net/2a/2a36ba7e9f4ffc0d22433933bb8ce98de9912432","2a36ba7e9f4ffc0d22433933bb8ce98de9912432",88989)
+        ]{
+            assert!(game_cdn(url));
+            let path=tmp(name).join("game.bin");
+            let hash=Sum::Sha1(sha1);
+            download_checked(url,&path,Some(hash),Some(size)).await?;
+            assert!(hash_matches(&path,&hash));
+            println!("{name} verified {size}");
             std::fs::remove_file(path).unwrap();
         }
         Ok(())
@@ -3270,7 +3312,7 @@ PK",
                 "сервер без диапазонов — вызывающий качает одним потоком",
             ),
             (
-                RangeMode::CutsEveryAnswerAfter(150_000),
+                RangeMode::CutsEveryAnswerAfter(16_384),
                 true,
                 "обрывы докачиваются с последнего байта",
             ),

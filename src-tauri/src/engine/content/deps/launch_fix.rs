@@ -185,7 +185,7 @@ async fn search_slug(ctx: &Ctx, id: &str) -> Option<String> {
         "https://api.modrinth.com/v2/search",
         &[
             ("query", query.as_str()),
-            ("limit", "8"),
+            ("limit", "20"),
             ("facets", facets.as_str()),
         ],
     )
@@ -256,6 +256,9 @@ async fn pick_launch_dep_from(
     let dashed = id.replace('_', "-");
     if !slugs.contains(&dashed) {
         slugs.push(dashed);
+    }
+    if !slugs.iter().any(|slug| slug == id) {
+        slugs.push(id.to_owned());
     }
     let mut last = String::new();
     for (i, slug) in slugs.iter().enumerate() {
