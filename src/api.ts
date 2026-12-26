@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke } from '@tauri-apps/api/core'
+import { Channel, invoke as tauriInvoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getLocale, t } from './i18n'
 
@@ -573,8 +573,11 @@ export const formatDate = (unixSeconds: number): string => {
   }
 }
 
-export const elyLogin = (username: string, password: string, code: string) =>
-  invoke<Account>('ely_login', { username, password, code })
-export const elyForget = (accountId: string) => invoke<void>('ely_forget', { accountId })
+export function elyLogin(attempt: number, showCode: (code: string) => void) {
+  const onCode = new Channel<string>(showCode)
+  return invoke<Account>('ely_login', { attempt, onCode })
+}
+export const elyCancel = (attempt: number) => invoke<void>('ely_cancel', { attempt })
+export const elyForget = (accountId: string) => invoke<boolean>('ely_forget', { accountId })
 export const transferImport = (folder: boolean) => invoke<Profile>('transfer_import', { folder })
 export const transferExport = (profile: string) => invoke<void>('transfer_export', { profile })

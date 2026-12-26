@@ -3867,6 +3867,20 @@ select.input {
   font-size: 13px;
 }
 
+.ely-code {
+  display: block;
+  padding: 14px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .ms-url {
   padding: 9px 12px;
   border: var(--line-w) solid transparent;

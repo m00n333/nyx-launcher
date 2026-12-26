@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppCtx } from '../App'
 import {
   elyLogin,
+  elyCancel,
   elyForget,
   errorText,
   msDevicePoll,
@@ -29,19 +30,23 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
   const [elyOpen, setElyOpen] = useState(false)
   const [msOpen, setMsOpen] = useState(false)
   const [busyId, setBusyId] = useState('')
+  const currentCtx = useRef(ctx)
+  currentCtx.current = ctx
 
   const select = (id: string) => ctx.setActiveAccount(id)
 
   const remove = async (a: Account) => {
     if (!window.confirm(t('Удалить аккаунт «{nick}»?', { nick: a.nick }))) return
-    const rest = ctx.accounts.filter((x) => x.id !== a.id)
-    const nextActive = ctx.activeAccount === a.id ? (rest[0]?.id || '') : ctx.activeAccount
+    let revoked = true
     if (a.kind === 'ely') {
+      setBusyId(a.id)
       try {
-        await elyForget(a.id)
+        revoked = await elyForget(a.id)
       } catch (e) {
         toast(errorText(e), 'error')
         return
+      } finally {
+        setBusyId('')
       }
     }
     if (a.kind === 'microsoft') {
@@ -51,8 +56,12 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
         /* ignore */
       }
     }
-    await ctx.saveAccounts(rest, nextActive)
-    toast(t('Аккаунт удалён'))
+    const current = currentCtx.current
+    const rest = current.accounts.filter((x) => x.id !== a.id)
+    const nextActive = current.activeAccount === a.id ? (rest[0]?.id || '') : current.activeAccount
+    await current.saveAccounts(rest, nextActive)
+    if (revoked) toast(t('Аккаунт удалён'))
+    else toast(t('Аккаунт удалён с устройства. Проверь доступ Nyx в настройках Ely.by.'), 'error')
   }
 
   const refresh = async (a: Account) => {
@@ -106,7 +115,7 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
           <IconPlus size={16} />
           {t('Оффлайн-аккаунт')}
         </button>
-        <button className="btn" onClick={() => setElyOpen(true)}><IconLogin size={16} />Ely.by</button>
+        <button className="btn" disabled={Boolean(busyId)} onClick={() => setElyOpen(true)}><IconLogin size={16} />Ely.by</button>
         <button className="btn btn-primary" onClick={() => setMsOpen(true)}>
           <IconMicrosoft size={16} />
           {t('Войти через Microsoft')}
@@ -171,10 +180,11 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
                 <button
                   className="btn btn-sm btn-ghost btn-icon"
                   title={t('Удалить аккаунт')}
+                  disabled={Boolean(busyId)}
                   aria-label={t('Удалить аккаунт')}
                   onClick={() => void remove(a)}
                 >
-                  <IconTrash size={16} />
+                  {a.kind === 'ely' && busyId === a.id ? <Spinner /> : <IconTrash size={16} />}
                 </button>
               </div>
             </div>
@@ -388,35 +398,57 @@ function MsLoginModal({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
 }
 
 function ElyLogin({ ctx, close }: { ctx: AppCtx; close: () => void }) {
-  const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
-  return (
-    <Modal title="Ely.by" onClose={() => { if (!busy) close() }}>
-      <form className="form" autoComplete="off" onSubmit={async (event) => {
-        event.preventDefault()
-        if (busy) return
-        const data = new FormData(event.currentTarget)
-        setBusy(true)
-        setError('')
-        try {
-          const account = await elyLogin(String(data.get('username')), String(data.get('password')), String(data.get('code')).trim())
-          await ctx.saveAccounts([...ctx.accounts.filter(a => a.id !== account.id), account], account.id)
-          close()
-        } catch (e) {
-          setError(t(errorText(e)))
-        } finally {
-          setBusy(false)
+  const [retry, setRetry] = useState(0)
+  const current = useRef({ ctx, close })
+  current.current = { ctx, close }
+
+  useEffect(() => {
+    let active = true
+    const attempt = crypto.getRandomValues(new Uint32Array(1))[0] || 1
+    setCode('')
+    setError('')
+    // Defer startup so React's development remount cannot open two tabs.
+    const timer = window.setTimeout(async () => {
+      try {
+        const account = await elyLogin(attempt, value => { if (active) setCode(value) })
+        if (!active) return
+        const app = current.current.ctx
+        await app.saveAccounts([...app.accounts.filter(a => a.id !== account.id), account], account.id)
+        if (active) {
+          toast(t('Вход выполнен: {nick}', { nick: account.nick }), 'success')
+          current.current.close()
         }
-      }}>
-        <Field label={t('Ник или почта')}><input name="username" className="input" required autoFocus disabled={busy} /></Field>
-        <Field label={t('Пароль')}><input name="password" className="input" type="password" required disabled={busy} /></Field>
-        <Field label={t('Код 2FA (если включён)')}><input name="code" className="input" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} disabled={busy} /></Field>
-        <ErrorBox text={error} />
+      } catch (e) {
+        if (active) setError(t(errorText(e)))
+      }
+    }, 0)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      void elyCancel(attempt).catch(() => undefined)
+    }
+  }, [retry])
+
+  return (
+    <Modal title="Ely.by" onClose={close}>
+      <div className="ms-login">
+        {error ? <ErrorBox text={error} /> : code ? (
+          <>
+            <p className="ms-lead">{t('Сверь код и подтверди вход в Nyx Launcher только на account.ely.by.')}</p>
+            <output className="ely-code mono" aria-live="polite">{code}</output>
+            <div className="ms-url mono">https://account.ely.by/code</div>
+            <div className="ms-wait"><Spinner />{t('Ждём завершения входа…')}</div>
+          </>
+        ) : <div className="ms-wait"><Spinner />{t('Открываем браузер…')}</div>}
         <div className="form-actions">
-          <button type="button" className="btn" onClick={close} disabled={busy}>{t('Отмена')}</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy && <Spinner />}{t('Войти')}</button>
+          <button className="btn" onClick={close}>{t('Закрыть')}</button>
+          {error && <button className="btn btn-primary" onClick={() => setRetry(n => n + 1)}>
+            <IconLogin size={16} />{t('Попробовать снова')}
+          </button>}
         </div>
-      </form>
+      </div>
     </Modal>
   )
 }

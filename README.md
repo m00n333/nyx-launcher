@@ -8,8 +8,7 @@ Create instances, install mods and manage game versions. Nyx has no built-in sto
 ## Features
 
 - Vanilla Minecraft versions from Mojang, plus Fabric, Quilt, Forge and NeoForge loaders.
-- Microsoft sign-in in the system browser (the password is typed only on Microsoft's site),
-  plus offline and third-party Yggdrasil accounts.
+- Microsoft and [Ely.by](SAFETY.md#elyby) sign-in in your browser, plus offline profiles.
 - Mods, modpacks, resource packs, shaders and data packs from [Modrinth](https://modrinth.com) and [CurseForge](https://www.curseforge.com/minecraft). The catalog remembers the selected source. CurseForge queries use the public `api.curse.tools` mirror.
 - Java runtime detection, download and management.
 - Skins and capes for Microsoft accounts.

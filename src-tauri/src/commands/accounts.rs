@@ -138,13 +138,19 @@ pub async fn account_face(
 
 #[tauri::command]
 pub async fn ely_login(
-    username: String,
-    password: String,
-    code: String,
+    attempt: u32,
+    on_code: tauri::ipc::Channel<String>,
 ) -> Result<serde_json::Value, String> {
-    engine::ely_login(username, password, code).await
+    engine::ely_login(attempt, move |code| {
+        on_code.send(code).map_err(|_| "Отменено".to_owned())
+    })
+    .await
 }
-#[tauri::command(async)]
-pub fn ely_forget(account_id: String) -> Result<(), String> {
-    crate::secrets::delete(&format!("ely:{account_id}"))
+#[tauri::command]
+pub fn ely_cancel(attempt: u32) {
+    engine::ely_cancel(attempt)
+}
+#[tauri::command]
+pub async fn ely_forget(account_id: String) -> Result<bool, String> {
+    engine::ely_forget(&account_id).await
 }

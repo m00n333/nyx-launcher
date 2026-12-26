@@ -9,8 +9,7 @@ Nyx Launcher — независимый лаунчер для Minecraft с от�
 ## Возможности
 
 - Версии Minecraft от Mojang, а также загрузчики Fabric, Quilt, Forge и NeoForge.
-- Вход Microsoft в системном браузере (пароль вводится только на сайте Microsoft),
-  оффлайн-аккаунты и сторонний Yggdrasil.
+- Вход через Microsoft и [Ely.by](SAFETY.ru.md#elyby) в системном браузере. Можно также играть с офлайн-профилем.
 - Моды, модпаки, ресурспаки, шейдеры и датапаки из [Modrinth](https://modrinth.com) и [CurseForge](https://www.curseforge.com/minecraft) через переключатель в каталоге. Nyx запоминает выбранный источник. Запросы к CurseForge идут через публичное зеркало `api.curse.tools`.
 - Поиск, скачивание и управление Java.
 - Скины и плащи для аккаунтов Microsoft.

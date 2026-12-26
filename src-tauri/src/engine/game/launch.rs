@@ -2061,11 +2061,23 @@ pub(crate) async fn install_and_launch_into(
     res
 }
 
+// Keep the game token out of the temporary file, including legacy token:...:uuid forms.
+// The long classpath stays in @file. Java reads the remaining arguments in order.
+pub(super) fn argfile_end(args: &[String], token: &str) -> usize {
+    if token.is_empty() {
+        return args.len();
+    }
+    args.iter()
+        .position(|a| a.contains(token))
+        .unwrap_or(args.len())
+}
+
 /// What the Start step runs: the command line the plan made and what goes around the process.
 pub(crate) struct StartSpec {
     pub profile: String,
     pub nick: String,
     pub game_dir: PathBuf,
+    pub argfile_end: usize,
     /// Everything after `java`, already fitted to the chosen Java.
     pub args: Vec<String>,
     /// What the game process finds in its environment from the launcher (plan::game_env).
@@ -2089,6 +2101,7 @@ pub(crate) async fn start_game(
         nick,
         game_dir,
         mut args,
+        argfile_end,
         env,
         java,
         settings,
@@ -2108,7 +2121,10 @@ pub(crate) async fn start_game(
      * файл на каждый обычный старт был бы лишней записью на диск.
      */
     let argfile = if args_need_file(&args) {
-        Some(write_argfile(&game_dir, &args)?)
+        if args_need_file(&args[argfile_end..]) {
+            return Err("Слишком длинные аргументы игры".into());
+        }
+        Some(write_argfile(&game_dir, &args[..argfile_end])?)
     } else {
         None
     };
@@ -2131,7 +2147,8 @@ pub(crate) async fn start_game(
         apply_display_backend(&mut cmd);
         match &argfile {
             Some(path) => {
-                cmd.arg(format!("@{}", path.to_string_lossy()));
+                cmd.arg(format!("@{}", path.to_string_lossy()))
+                    .args(&args[argfile_end..]);
             }
             None => {
                 cmd.args(&args);
@@ -2894,6 +2911,27 @@ mod tests {
                 left.is_empty(),
                 "{version}: подстановка пропустила {left:?}. Зачем случай закреплён: {why}",
             );
+        }
+    }
+
+    #[test]
+    fn long_launch_keeps_credentials_out_of_the_argument_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        for secret in ["PRIVATE", "token:PRIVATE:uuid", "--accessToken=PRIVATE"] {
+            let args = vec![
+                "-cp".to_string(),
+                "x".repeat(32000),
+                "Main".into(),
+                "--accessToken".into(),
+                secret.into(),
+                "--demo".into(),
+            ];
+            assert!(args_need_file(&args));
+            let (prefix, tail) = args.split_at(argfile_end(&args, "PRIVATE"));
+            let file = write_argfile(tmp.path(), prefix).unwrap();
+            assert!(!std::fs::read_to_string(file).unwrap().contains("PRIVATE"));
+            assert_eq!(tail, [secret, "--demo"]);
+            assert_eq!(argfile_end(&args, ""), args.len());
         }
     }
 

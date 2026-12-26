@@ -648,6 +648,7 @@ pub(crate) async fn launch(
             skin.agent.as_deref(),
             skin.prefetched.as_deref(),
         ),
+        Err(e) if skin.auth.yggdrasil == ELY_SERVER => return Err(format!("Ely.by: {e}")),
         Err(e) => {
             warn(
                 &app,
@@ -715,6 +716,7 @@ pub(crate) async fn launch(
             profile,
             nick: who.nick.clone(),
             game_dir,
+            argfile_end: super::launch::argfile_end(&args, &auth.token),
             args,
             env,
             java,

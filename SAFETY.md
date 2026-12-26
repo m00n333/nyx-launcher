@@ -25,6 +25,35 @@ Everything is visible in the code. Intercept the traffic and compare it with thi
 
 The launcher connects directly to the listed services where available.
 
+## Ely.by
+
+In **0.2.2**, select **Accounts → Ely.by**. Nyx shows a one-time code and opens your system browser. If it does not open, visit [account.ely.by/code](https://account.ely.by/code). Check the address, the name **Nyx Launcher** and the code. Approve only requests you started yourself. Never share a code. Enter your password and second factor only on Ely.by.
+
+Version 0.2.1 used an in-app password form. If you still see it, close it and check the version. You can remove an existing 0.2.1 session under Accounts, then sign in again using your browser.
+
+### What Nyx receives
+
+- The [core](src-tauri/src/engine/accounts/ely.rs) contacts the [Ely.by OAuth service](https://account.ely.by/.well-known/openid-configuration) directly over HTTPS. The public client ID is `nyx-launcher`. Independent builds can set their own public `NYX_ELY_CLIENT_ID` at build time.
+- Nyx requests only profile access (`account_info`) and a game session (`minecraft_server_session`). It does not request email or a refresh token. The [sign-in window](src/screens/AccountsScreen.tsx) gets the confirmation code and then the record ID, account type, username and UUID.
+- The [encrypted vault](src-tauri/src/secrets.rs) holds the game token. Minecraft receives it at launch. The [launch code](src-tauri/src/engine/game/launch.rs) keeps the token out of temporary argument files. The game, mods and programs that can inspect process arguments may still have access to it. Only run trusted builds.
+- Removing an account deletes the local session and requests server-side revocation. If the server does not confirm revocation, Nyx warns you. Check permissions in your [Ely.by account](https://account.ely.by/). Revoking a token and removing app consent are separate actions.
+
+### How to check
+
+Open the source tag matching your version. From the project root, run these checks for the login form, OAuth responses, compatibility with existing sessions and the temporary argument file. They do not require a live account.
+
+```sh
+bun run test ely-security
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib engine::accounts::ely::
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib long_launch_keeps_credentials
+```
+
+On Linux you can also test sign-in and revocation with a test account. The command below opens the real Ely.by site. After approval, the test fetches the profile, removes the local session, revokes the test token and checks that Ely.by refuses it on reuse. If interrupted, review access in your Ely.by settings. This test uses a separate vault.
+
+```sh
+XDG_DATA_HOME="$(mktemp -d /tmp/nyx-ely-qa.XXXXXXXX)" cargo test --locked --manifest-path src-tauri/Cargo.toml --lib ely_live_sign_in_and_revoke -- --ignored
+```
+
 ## How the launcher handles account data
 
 | The fear | How it really works | Where to check |

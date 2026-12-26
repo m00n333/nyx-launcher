@@ -486,6 +486,7 @@ pub fn run() {
             commands::accounts::list_textures,
             commands::accounts::ms_device_poll,
             commands::accounts::ely_login,
+            commands::accounts::ely_cancel,
             commands::accounts::ely_forget,
             commands::profiles::transfer_import,
             commands::profiles::transfer_export,

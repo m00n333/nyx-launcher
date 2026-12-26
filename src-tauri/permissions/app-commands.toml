@@ -12,6 +12,7 @@ permissions = [
   "allow-list-textures",
   "allow-ms-device-poll",
   "allow-ely-login",
+  "allow-ely-cancel",
   "allow-ely-forget",
   "allow-transfer-import",
   "allow-transfer-export",
