@@ -38,3 +38,34 @@ test('CurseForge preserves filters, page offset and numeric file identity', asyn
     expect(calls[1]).toEqual(['cf_versions', { modId: 7, gameVersion: '1.21.4' }])
   } finally { delete globalThis.window }
 })
+
+test('Modrinth keeps page offsets, merges duplicate requests and separates filters', async () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async url => {
+    const params = new URL(url).searchParams
+    calls.push(params)
+    return Response.json({ hits: Array.from({ length: 20 }, () => ({})), total_hits: 81 })
+  }
+  try {
+    const page = offset => catalogSearch('Modrinth', 'test-pages', 'mod', { offset })
+    const [first, again] = await Promise.all([page(0), page(0)])
+    expect(first).toBe(again)
+    expect((await page(20)).total_hits).toBe(81)
+    expect(await page(0)).toBe(first)
+    await catalogSearch('Modrinth', 'test-pages', 'mod', { offset: 0, loader: 'fabric' })
+    expect(calls.map(q => q.get('offset'))).toEqual(['0', '20', '0'])
+    expect(calls[2].get('facets')).toContain('fabric')
+  } finally { globalThis.fetch = original }
+})
+
+test('Modrinth recovers from a failed request and a missing total', async () => {
+  const original = globalThis.fetch
+  try {
+    const request = () => catalogSearch('Modrinth', 'retry-pages', 'modpack', { offset: 20 })
+    globalThis.fetch = async () => new Response(null, { status: 503 })
+    await expect(request()).rejects.toThrow('503')
+    globalThis.fetch = async () => Response.json({ hits: Array.from({ length: 20 }, () => ({})) })
+    expect((await request()).total_hits).toBe(41)
+  } finally { globalThis.fetch = original }
+})

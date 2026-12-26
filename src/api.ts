@@ -502,9 +502,15 @@ export interface MrVersion {
 }
 
 async function mrGet<T>(path: string): Promise<T> {
-  const r = await fetch(MR + path, { headers: { Accept: 'application/json' } })
-  if (!r.ok) throw new Error(`Modrinth: HTTP ${r.status}`)
-  return (await r.json()) as T
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15_000)
+  try {
+    const r = await fetch(MR + path, { headers: { Accept: 'application/json' }, signal: controller.signal })
+    if (!r.ok) throw new Error(`Modrinth: HTTP ${r.status}`)
+    return (await r.json()) as T
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export const MODRINTH_PAGE_SIZE = 20

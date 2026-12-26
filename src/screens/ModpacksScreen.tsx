@@ -44,7 +44,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
     setSelected(null)
     setVersions(null)
     setOffset(nextOffset)
-    setTotal(0)
+    if (nextOffset === 0) setTotal(0)
     setErr('')
     setHits(null)
     try {
@@ -66,15 +66,17 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
     void search(query, 0)
   }, [search])
 
+  const installScan = useRef(0)
   const loadInstalled = useCallback(async () => {
+    const scan = ++installScan.current
     const list: InstalledPack[] = []
-    for (const p of ctx.profiles) {
-      try {
-        const info = await modpackInfo(p.name)
-        if (info.slug) list.push({ profile: p.name, slug: info.slug, versionId: info.versionId })
-      } catch {
-        /* ignore */
-      }
+    for (let i = 0; i < ctx.profiles.length; i += 6) {
+      const batch = await Promise.all(ctx.profiles.slice(i, i + 6).map(async p => {
+        const info = await modpackInfo(p.name).catch(() => null)
+        return info?.slug ? { profile: p.name, slug: info.slug, versionId: info.versionId } : null
+      }))
+      if (scan !== installScan.current) return
+      for (const pack of batch) if (pack) list.push(pack)
     }
     setInstalled(list)
   }, [ctx.profiles])
@@ -182,7 +184,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
         <div className="modrinth-layout">
           <CatalogResults
             offset={offset}
-            total={hits?.length === 0 ? 0 : total}
+            total={total}
             loading={hits === null}
             onOffset={(next) => void search(submittedQuery.current, next)}
           >

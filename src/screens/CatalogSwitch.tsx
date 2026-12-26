@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { invoke, mrSearch, type MrVersion, type MrSearchResult } from '../api'
+import { invoke, mrSearch, MODRINTH_PAGE_SIZE, type MrVersion, type MrSearchResult } from '../api'
 import { t } from '../i18n'
 
 const key = 'adequate.catalogSource'
@@ -28,7 +28,30 @@ export function CatalogSwitch({ source, select, disabled }: { source: Source; se
 interface Project { id: number; slug: string; name: string; summary: string; logo: string; downloads: number }
 interface FileInfo { id: number; name: string; game_versions: string[]; loaders: string[]; date: string; release: number; server_pack: boolean; file_name: string }
 
+const pages = new Map<string, { until: number; value: MrSearchResult }>()
+const searches = new Map<string, Promise<MrSearchResult>>()
+
 export async function catalogSearch(source: Source, ...args: Parameters<typeof mrSearch>): Promise<MrSearchResult> {
+  const id = JSON.stringify([source, ...args])
+  const cached = pages.get(id)
+  if (cached && cached.until > Date.now()) return cached.value
+  const running = searches.get(id)
+  if (running) return running
+  const request = loadCatalogPage(source, ...args).then(result => {
+    const offset = args[2]?.offset ?? 0
+    const end = offset + result.hits.length
+    const total = Number(result.total_hits)
+    const value = { ...result, total_hits: Number.isFinite(total) && total >= end
+      ? total : end + Number(result.hits.length === MODRINTH_PAGE_SIZE) }
+    if (pages.size >= 12) pages.delete(pages.keys().next().value!)
+    pages.set(id, { until: Date.now() + 30_000, value })
+    return value
+  }).finally(() => searches.delete(id))
+  searches.set(id, request)
+  return request
+}
+
+async function loadCatalogPage(source: Source, ...args: Parameters<typeof mrSearch>): Promise<MrSearchResult> {
   if (source === 'Modrinth') return mrSearch(...args)
   const [query, kind, opts] = args
   const [hits, total_hits] = await invoke<[Project[], number]>('cf_catalog', {

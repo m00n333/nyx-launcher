@@ -551,7 +551,7 @@ async fn install_project_version_cancellable(
     kind: &str,
     project: &str,
     version: &Value,
-    cancel: Option<&Halt>,
+    tracking: Option<(&Job, &AppHandle)>,
 ) -> Result<String, String> {
     let pin = if kind == "mod" {
         loader_pin(profile)
@@ -564,7 +564,7 @@ async fn install_project_version_cancellable(
     let mut clashing: Option<String> = None;
     for _ in 0..=LOADER_STEP_BACK {
         let (placed, meta) =
-            futures::try_join!(place_version(profile, kind, &candidate, cancel), async {
+            futures::try_join!(place_version(profile, kind, &candidate, tracking), async {
                 let fallback = || {
                     (
                         project.to_owned(),
@@ -581,6 +581,10 @@ async fn install_project_version_cancellable(
                 .unwrap_or_else(|_| fallback());
                 Ok::<_, String>(meta)
             })?;
+        if let Some((job, app)) = tracking {
+            job.check()?;
+            job.emit(app, 87., "Проверяем совместимость…");
+        }
         let shortfall = pin
             .as_ref()
             .and_then(|p| file_loader_shortfall(&placed.dest, &placed.name, p));
@@ -722,7 +726,7 @@ async fn place_version(
     profile: &str,
     kind: &str,
     version: &Value,
-    cancel: Option<&Halt>,
+    tracking: Option<(&Job, &AppHandle)>,
 ) -> Result<Placed, String> {
     let file = version["files"]
         .as_array()
@@ -757,18 +761,30 @@ async fn place_version(
     };
     // A build that already has this exact file gets it linked, not downloaded:
     // the store is addressed by the same sha1 the catalogue published.
+    if let Some((job, app)) = tracking {
+        job.rename(&fname);
+        job.emit(app, 8., "Проверяем файл…");
+    }
     let shared =
         !dest.exists() && !sha1.is_empty() && link_from_store(sha1, &dest, file["size"].as_u64());
     if !shared {
         // Downloads the file from the link in the catalog answer. The sha512/sha1 from the same answer goes to the check.
-        download_checked_cancellable(
-            file["url"].as_str().unwrap_or(""),
-            &dest,
-            Some(sum),
-            file["size"].as_u64(),
-            cancel,
-        )
-        .await?;
+        let url = file["url"].as_str().unwrap_or("");
+        let size = file["size"].as_u64();
+        if let Some((job, app)) = tracking {
+            let report = job.file_progress(app);
+            download_content_file(
+                url,
+                &dest,
+                Some(sum),
+                size,
+                Some(job.cancel_flag()),
+                Some(&report),
+            )
+            .await?;
+        } else {
+            download_checked(url, &dest, Some(sum), size).await?;
+        }
         if !sha1.is_empty() {
             adopt_to_store(&dest, sha1);
         }
@@ -880,7 +896,7 @@ async fn install_content_job(
     kind: String,
     allow_mismatch: bool,
 ) -> Result<ContentInstall, String> {
-    job.emit(app, 10.0, &format!("Подбираем версию {}…", project));
+    job.emit(app, 3.0, &format!("Подбираем версию {}…", project));
     let loader_id = load_profiles()
         .into_iter()
         .find(|p| p.name == profile)
@@ -888,7 +904,7 @@ async fn install_content_job(
         .unwrap_or_else(|| "vanilla".into());
     let loaders = modrinth_loaders(&loader_id, &kind);
     let bridge = bridge_loaders(&profile, &loader_id, &kind);
-    let versions = project_versions(&project).await?;
+    let versions = or_cancel(project_versions(&project), Some(job.cancel_flag())).await??;
     let ver = match pick_version(&versions, &game_version, &loaders, &bridge) {
         Some(v) => v,
         None if allow_mismatch => versions
@@ -909,18 +925,12 @@ async fn install_content_job(
         }
     };
     job.check()?;
-    job.emit(app, 40.0, "Скачиваем…");
-    let file = install_project_version_cancellable(
-        &profile,
-        &kind,
-        &project,
-        &ver,
-        Some(job.cancel_flag()),
-    )
-    .await?;
+    let file =
+        install_project_version_cancellable(&profile, &kind, &project, &ver, Some((job, app)))
+            .await?;
     let mut warning = String::new();
     if kind == "mod" {
-        job.emit(app, 70.0, "Зависимости…");
+        job.emit(app, 90.0, "Зависимости…");
         let missed = resolve_deps(
             &profile,
             &game_version,
@@ -984,13 +994,12 @@ async fn install_version_job(
     kind: String,
     allow_mismatch: bool,
 ) -> Result<ContentInstall, String> {
-    job.emit(app, 20.0, "Скачиваем версию…");
-    // Request to api.modrinth.com: data of one version by its id.
-    let ver = get_json(&format!(
-        "https://api.modrinth.com/v2/version/{}",
-        version_id
-    ))
-    .await?;
+    job.emit(app, 3.0, "Получаем данные версии…");
+    let url = format!("https://api.modrinth.com/v2/version/{version_id}");
+    let ver = or_cancel(get_json(&url), Some(job.cancel_flag())).await??;
+    if ver["id"].as_str() != Some(version_id.as_str()) {
+        return Err("Modrinth вернул другую версию файла".into());
+    }
     let prof = load_profiles().into_iter().find(|p| p.name == profile);
     let loader_id = prof
         .as_ref()
@@ -1008,16 +1017,12 @@ async fn install_version_job(
             warning: String::new(),
         });
     }
-    let file = install_project_version_cancellable(
-        &profile,
-        &kind,
-        &project,
-        &ver,
-        Some(job.cancel_flag()),
-    )
-    .await?;
+    let file =
+        install_project_version_cancellable(&profile, &kind, &project, &ver, Some((job, app)))
+            .await?;
     let mut warning = String::new();
     if kind == "mod" {
+        job.emit(app, 90., "Зависимости…");
         let missed =
             resolve_deps(&profile, &build_gv, &loaders, &bridge, &ver["dependencies"]).await;
         if !missed.is_empty() {

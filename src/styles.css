@@ -3360,17 +3360,63 @@ select.input {
   background: var(--surface);
 }
 
-.pager {
-  display: flex;
+.catalog-tools {
   flex: none;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: clamp(6px, 1.4vw, 16px);
-  margin-top: 8px;
-  padding: 10px 0 2px;
-  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pager, .catalog-views {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
+
+.catalog-views {
+  gap: 2px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+
+.catalog-views button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: max(4px, calc(var(--radius-sm) - 3px));
+  color: var(--text-2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.catalog-views button:hover { color: var(--text); }
+.catalog-views button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text-strong); }
+.catalog-views button:focus-visible { outline: 2px solid var(--accent); }
+
+.modrinth-list[data-view="compact"] .mr-hit { align-items: center; padding: 6px 8px; gap: 9px; }
+.modrinth-list[data-view="compact"] .list-icon { width: 32px; height: 32px; border-radius: 8px; }
+.modrinth-list:not([data-view="standard"]) .list-sub:not(.muted) { display: none; }
+
+.modrinth-list[data-view="tiles"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(142px, 100%), 1fr));
+  align-content: start;
+}
+.modrinth-list[data-view="tiles"] > :not(.mr-hit) { grid-column: 1 / -1; }
+.modrinth-list[data-view="tiles"] .mr-hit { flex-direction: column; gap: 9px; }
+.modrinth-list[data-view="tiles"] .list-main { flex: none; width: 100%; }
+.modrinth-list[data-view="tiles"] .list-title { font-size: 13px; }
+.modrinth-list[data-view="tiles"] .list-sub { font-size: 11px; }
 
 .pager-label {
   display: flex;

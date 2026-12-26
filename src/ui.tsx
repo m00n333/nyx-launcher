@@ -115,8 +115,12 @@ export function CatalogResults({
   onOffset: (offset: number) => void
   children: ReactNode
 }) {
+  const [view, setView] = useState(() => {
+    const saved = localStorage.getItem('adequate.catalogView')
+    return saved === 'compact' || saved === 'tiles' ? saved : 'standard'
+  })
   const page = Math.floor(offset / MODRINTH_PAGE_SIZE) + 1
-  const pages = Math.ceil(total / MODRINTH_PAGE_SIZE)
+  const pages = Math.max(page, Math.ceil(total / MODRINTH_PAGE_SIZE) || 1)
   const label = 'Страница {page} из {total}'
   const [before, after] = t(label, { total: pages }).split('{page}')
 
@@ -127,10 +131,7 @@ export function CatalogResults({
 
   return (
     <div className="modrinth-results">
-      <div className="modrinth-list" key={offset} aria-busy={loading}>
-        {children}
-      </div>
-      {pages > 1 && (
+      <div className="catalog-tools">
         <div className="pager">
           <span className="sr-only" role="status">{t(label, { page, total: pages })}</span>
           <button type="button" className="btn btn-sm btn-icon" disabled={loading || page === 1}
@@ -168,7 +169,23 @@ export function CatalogResults({
             <IconChevronRight size={16} />
           </button>
         </div>
-      )}
+        <div className="catalog-views" role="group" aria-label={t('Вид каталога')}>
+          {([
+            ['standard', t('Стандартный'), 'M4 6h3v3H4z M11 7.5h9 M4 15h3v3H4z M11 16.5h9'],
+            ['compact', t('Компактный'), 'M4 5h16 M4 10h16 M4 15h16 M4 20h16'],
+            ['tiles', t('Плитка'), 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'],
+          ] as const).map(([id, name, path]) => (
+            <button key={id} type="button" aria-label={name} title={name} aria-pressed={view === id}
+              onClick={() => { setView(id); localStorage.setItem('adequate.catalogView', id) }}>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="modrinth-list" key={offset} data-view={view} aria-busy={loading}>
+        {children}
+      </div>
     </div>
   )
 }
@@ -335,7 +352,7 @@ export function InstallJobsBar({ jobs }: { jobs: Record<string, InstallJobProgre
       {list.map((j) => (
         <div className="job" key={j.key}>
           <div className="job-top">
-            <span className="job-title">{j.title || j.key}</span>
+            <span className="job-title" title={j.title}>{j.title || j.key}</span>
             <span className="job-pct mono">
               {Math.round(j.pct)}%{j.eta ? ` · ~${Math.ceil(j.eta)} ${t('с')}` : ''}
             </span>

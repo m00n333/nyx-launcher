@@ -327,7 +327,7 @@ function ContentBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kind
     setSelected(null)
     setVersions(null)
     setOffset(nextOffset)
-    setTotal(0)
+    if (nextOffset === 0) setTotal(0)
     setErr('')
     setHits(null)
     try {
@@ -452,7 +452,7 @@ function ContentBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kind
       <div className="modrinth-layout">
         <CatalogResults
           offset={offset}
-          total={hits?.length === 0 ? 0 : total}
+          total={total}
           loading={hits === null}
           onOffset={(next) => void search(next, submittedQuery.current)}
         >

@@ -167,6 +167,48 @@ fn pack_stage(got: u64, total: u64, start: f32, end: f32) -> f32 {
 }
 
 impl Job {
+    pub(crate) fn file_progress<'a>(
+        &'a self,
+        app: &'a AppHandle,
+    ) -> impl Fn(u64, Option<u64>) + Send + Sync + 'a {
+        let samples = Mutex::new(RateSamples::new());
+        self.emit(app, 10.0, "Скачиваем…");
+        move |got, size| {
+            let mut history = samples.lock().unwrap_or_else(|e| e.into_inner());
+            if history
+                .back()
+                .is_some_and(|(at, _)| at.elapsed().as_millis() < 150)
+                && size != Some(got)
+            {
+                return;
+            }
+            if history.back().is_some_and(|(_, n)| got < *n) {
+                history.clear();
+            }
+            let speed = rate_over(&mut history, std::time::Instant::now(), got);
+            let total = size.unwrap_or_default();
+            let (unit, divisor) = if total.max(got) < 1048576 {
+                ("KiB", 1024.)
+            } else {
+                ("MiB", 1048576.)
+            };
+            let received = got as f64 / divisor;
+            let mut msg = if total > 0 {
+                format!("{received:.1} / {:.1} {unit}", total as f64 / divisor)
+            } else {
+                format!("{received:.1} {unit}")
+            };
+            if speed > 0 && size != Some(got) {
+                if speed >= 1048576 {
+                    msg.push_str(&format!(" · {:.1} MiB/s", speed as f64 / 1048576.));
+                } else {
+                    msg.push_str(&format!(" · {:.0} KiB/s", speed as f64 / 1024.));
+                }
+            }
+            self.emit(app, pack_stage(got, total, 10., 85.), &msg);
+        }
+    }
+
     pub(crate) fn archive_progress<'a>(
         &'a self,
         app: &'a AppHandle,
@@ -500,6 +542,8 @@ mod rate_tests {
     #[test]
     fn archive_progress_tracks_bytes_and_stays_inside_its_stage() {
         assert_eq!(pack_stage(0, 0, 6.0, 32.0), 6.0);
+        assert_eq!(pack_stage(1, 2, 10., 85.), 47.5);
+        assert_eq!(pack_stage(2, 2, 10., 85.), 85.);
         assert_eq!(pack_stage(50, 100, 6.0, 32.0), 19.0);
         assert_eq!(pack_stage(101, 100, 6.0, 32.0), 32.0);
         assert_eq!(pack_stage(100, 100, 32.0, 35.0), 35.0);

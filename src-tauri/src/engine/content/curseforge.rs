@@ -195,19 +195,13 @@ fn prefer_direct_cdn(urls: &mut [String]) {
     }
 }
 
-pub(crate) async fn cf_download(file: &Value, fname: &str, dest: &Path) -> Result<String, String> {
-    cf_download_cancellable(file, fname, dest, None).await
-}
-
-/// Cancellation reaches the transfer itself: a modpack archive on a slow line
-/// takes minutes, and «Отменить» used to wait for the last byte.
 pub(crate) async fn cf_download_cancellable(
     file: &Value,
     fname: &str,
     dest: &Path,
     cancel: Option<&Halt>,
 ) -> Result<String, String> {
-    cf_download_progress(file, fname, dest, cancel, None).await
+    cf_download_progress(file, fname, dest, cancel, None, false).await
 }
 
 async fn cf_download_progress(
@@ -216,6 +210,7 @@ async fn cf_download_progress(
     dest: &Path,
     cancel: Option<&Halt>,
     progress: Option<&crate::engine::core::Progress<'_>>,
+    archive: bool,
 ) -> Result<String, String> {
     let sha1 = cf_sha1(file);
     let sum = if sha1.is_empty() {
@@ -242,8 +237,8 @@ async fn cf_download_progress(
             return Err(CANCELLED.into());
         }
         let result = match progress {
-            Some(on) => download_checked_progress(&u, dest, sum, size, cancel, on).await,
-            None => download_checked_cancellable(&u, dest, sum, size, cancel).await,
+            Some(on) if archive => download_checked_progress(&u, dest, sum, size, cancel, on).await,
+            _ => download_content_file(&u, dest, sum, size, cancel, progress).await,
         };
         match result {
             Ok(_) => {
@@ -590,11 +585,15 @@ async fn cf_install_job(
         file_id,
         allow_mismatch,
     } = req;
-    job.emit(app, 10.0, "CurseForge: подбираем файл…");
+    job.emit(app, 3.0, "CurseForge: подбираем файл…");
     let file = match file_id {
         Some(fid) => {
-            let picked =
-                cf_get(&format!("v1/mods/{}/files/{}", mod_id, fid), &[]).await?["data"].clone();
+            let picked = or_cancel(
+                cf_get(&format!("v1/mods/{}/files/{}", mod_id, fid), &[]),
+                Some(job.cancel_flag()),
+            )
+            .await??["data"]
+                .clone();
             // A file picked by hand in the versions tab is not automatically a
             // file for this build.
             let ctx = ctx_of(&profile, &kind);
@@ -620,10 +619,13 @@ async fn cf_install_job(
             } else {
                 0
             };
-            match cf_files_for(mod_id, &game_version, lt)
-                .await?
-                .into_iter()
-                .next()
+            match or_cancel(
+                cf_files_for(mod_id, &game_version, lt),
+                Some(job.cancel_flag()),
+            )
+            .await??
+            .into_iter()
+            .next()
             {
                 Some(f) => f,
                 None => {
@@ -650,11 +652,20 @@ async fn cf_install_job(
     let file = &file;
     let fname = safe_file_name(file["fileName"].as_str().ok_or("нет имени файла")?)?;
     job.rename(&fname);
-    job.emit(app, 40.0, &format!("Скачиваем {}…", fname));
-    let fname = cf_install_file(&profile, &kind, mod_id, file).await?;
+    let report = job.file_progress(app);
+    let fname = cf_install_tracked(
+        &profile,
+        &kind,
+        mod_id,
+        file,
+        Some(job.cancel_flag()),
+        Some(&report),
+    )
+    .await?;
+    job.check()?;
     let mut warning = String::new();
     if kind == "mod" {
-        job.emit(app, 75.0, "Зависимости…");
+        job.emit(app, 90.0, "Зависимости…");
         let ctx = ctx_of(&profile, &kind);
         let missed = install_required(&ctx, cf_deps(file)).await;
         if !missed.is_empty() {
@@ -678,6 +689,17 @@ pub(crate) async fn cf_install_file(
     mod_id: u32,
     file: &Value,
 ) -> Result<String, String> {
+    cf_install_tracked(profile, kind, mod_id, file, None, None).await
+}
+
+async fn cf_install_tracked(
+    profile: &str,
+    kind: &str,
+    mod_id: u32,
+    file: &Value,
+    cancel: Option<&Halt>,
+    progress: Option<&crate::engine::core::Progress<'_>>,
+) -> Result<String, String> {
     // remote-supplied file name: validate before it reaches a path
     let fname = safe_file_name(file["fileName"].as_str().ok_or("нет имени файла")?)?;
     let dest = safe_child(&profile_dir(profile).join(content_dir(kind)), &fname)?;
@@ -686,7 +708,7 @@ pub(crate) async fn cf_install_file(
     let path = format!("v1/mods/{mod_id}");
     let (dl, meta) = futures::try_join!(
         async {
-            cf_download(file, &fname, &dest)
+            cf_download_progress(file, &fname, &dest, cancel, progress, false)
                 .await
                 .map_err(|e| format!("Не скачался файл с CurseForge: {}", e))
         },
@@ -1238,9 +1260,16 @@ async fn cf_install_modpack_job(
         .join(format!("cf-{}-{}.zip", mod_id, fid));
     let report = job.archive_progress(app);
     let _ = std::fs::remove_file(&tmp);
-    cf_download_progress(file, &fname, &tmp, Some(job.cancel_flag()), Some(&report))
-        .await
-        .map_err(|e| format!("Не скачался архив сборки: {}", e))?;
+    cf_download_progress(
+        file,
+        &fname,
+        &tmp,
+        Some(job.cancel_flag()),
+        Some(&report),
+        true,
+    )
+    .await
+    .map_err(|e| format!("Не скачался архив сборки: {}", e))?;
     job.check()?;
     let ex = data_dir().join("tmp").join(format!("cf-{}", mod_id));
     let _ = std::fs::remove_dir_all(&ex);

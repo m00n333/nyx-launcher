@@ -1,4 +1,6 @@
 export const dict: Record<string, string> = {
+  "Вид каталога": "Visualização do catálogo",
+  "Плитка": "Blocos",
   "Кнопки": "Botões",
   "Сбросить кнопки": "Redefinir botões",
   "Фон меню": "Fundo do menu",

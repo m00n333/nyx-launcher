@@ -1751,10 +1751,23 @@ pub(crate) async fn download_checked_cancellable(
     size: Option<u64>,
     cancel: Option<&Halt>,
 ) -> Result<(), String> {
+    download_content_file(url, dest, sum, size, cancel, None).await
+}
+
+// Keep the parallel path for large individual mods as well as small ones.
+// Pack archives use download_checked_progress with a persistent resume file.
+pub(crate) async fn download_content_file(
+    url: &str,
+    dest: &Path,
+    sum: Option<Sum<'_>>,
+    size: Option<u64>,
+    cancel: Option<&Halt>,
+    on: Option<&Progress<'_>>,
+) -> Result<(), String> {
     if already_intact(dest, sum, size).await {
         return Ok(());
     }
-    fetch_cancellable(url, dest, sum, size, cancel, None).await
+    fetch_cancellable(url, dest, sum, size, cancel, on).await
 }
 
 /// True when the destination already holds the wanted file; a copy that fails the check is removed.
@@ -2520,6 +2533,47 @@ mod tests {
             println!("{name}: {size} bytes verified in {:?}", start.elapsed());
             std::fs::remove_file(path).unwrap();
         }
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[ignore = "downloads the large Tense Ambience file from Modrinth"]
+    async fn live_large_mod_progress() -> Result<(), String> {
+        use std::sync::atomic::AtomicU64;
+        let version = get_json("https://api.modrinth.com/v2/version/1DDF5QKw").await?;
+        assert_eq!(version["project_id"], "9qIVVBj8");
+        let file = &version["files"][0];
+        let url = file["url"].as_str().unwrap();
+        let size = file["size"].as_u64().unwrap();
+        let hash = Sum::Sha512(file["hashes"]["sha512"].as_str().unwrap());
+        assert!(catalog_cdn(url) && size > RESUME_MIN_BYTES && size < 128 * 1024 * 1024);
+        let dest = tmp("large-mod-progress").join("test.bin");
+        let mid = AtomicU64::new(0);
+        let max = AtomicU64::new(0);
+        let start = std::time::Instant::now();
+        download_content_file(
+            url,
+            &dest,
+            Some(hash),
+            Some(size),
+            None,
+            Some(&|got, total| {
+                assert_eq!(total, Some(size));
+                if (size / 4..3 * size / 4).contains(&got) {
+                    mid.fetch_add(1, Ordering::Relaxed);
+                }
+                max.fetch_max(got, Ordering::Relaxed);
+            }),
+        )
+        .await?;
+        assert_eq!(max.load(Ordering::Relaxed), size);
+        assert!(mid.load(Ordering::Relaxed) > 0 && hash_matches(&dest, &hash));
+        println!(
+            "Verified {size} bytes in {:?}, {} intermediate callbacks in middle half",
+            start.elapsed(),
+            mid.load(Ordering::Relaxed)
+        );
+        std::fs::remove_file(dest).unwrap();
         Ok(())
     }
 

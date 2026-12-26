@@ -1,4 +1,6 @@
 export const en: Record<string, string> = {
+  "Вид каталога": "Catalog view",
+  "Плитка": "Tiles",
   "Кнопки": "Buttons",
   "Сбросить кнопки": "Reset buttons",
   "Фон меню": "Menu background",
