@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppCtx } from '../App'
 import {
+  elyLogin,
+  elyForget,
   errorText,
   msDevicePoll,
   msDeviceStart,
@@ -24,6 +26,7 @@ function newId(): string {
 
 export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
   const [addOpen, setAddOpen] = useState(false)
+  const [elyOpen, setElyOpen] = useState(false)
   const [msOpen, setMsOpen] = useState(false)
   const [busyId, setBusyId] = useState('')
 
@@ -33,6 +36,14 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
     if (!window.confirm(t('Удалить аккаунт «{nick}»?', { nick: a.nick }))) return
     const rest = ctx.accounts.filter((x) => x.id !== a.id)
     const nextActive = ctx.activeAccount === a.id ? (rest[0]?.id || '') : ctx.activeAccount
+    if (a.kind === 'ely') {
+      try {
+        await elyForget(a.id)
+      } catch (e) {
+        toast(errorText(e), 'error')
+        return
+      }
+    }
     if (a.kind === 'microsoft') {
       try {
         await msSessionForget(a.id)
@@ -89,12 +100,13 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
     <div className="screen">
       <PageHead
         title={t('Аккаунты')}
-        subtitle={t('Лицензия Microsoft — основной вход, оффлайн-ник — запасной вариант')}
+        subtitle={`Microsoft · Ely.by · ${t('Оффлайн')}`}
       >
         <button className="btn" onClick={() => setAddOpen(true)}>
           <IconPlus size={16} />
           {t('Оффлайн-аккаунт')}
         </button>
+        <button className="btn" onClick={() => setElyOpen(true)}><IconLogin size={16} />Ely.by</button>
         <button className="btn btn-primary" onClick={() => setMsOpen(true)}>
           <IconMicrosoft size={16} />
           {t('Войти через Microsoft')}
@@ -109,14 +121,14 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
           <div className="hero-main">
             <div className="hero-name">{activeAcc.nick}</div>
             <div className="hero-meta">
-              {activeAcc.kind === 'microsoft'
+              {activeAcc.kind !== 'offline'
                 ? (activeAcc.uuid || t('сессия не подтверждена — обнови в списке ниже'))
                 : t('Оффлайн-профиль · без проверки лицензии')}
             </div>
           </div>
           <div className="hero-side">
-            <span className={`badge ${activeAcc.kind === 'microsoft' ? 'badge-accent' : ''}`}>
-              {activeAcc.kind === 'microsoft' ? 'Microsoft' : t('Оффлайн')}
+            <span className={`badge ${activeAcc.kind !== 'offline' ? 'badge-accent' : ''}`}>
+              {activeAcc.kind === 'microsoft' ? 'Microsoft' : activeAcc.kind === 'ely' ? 'Ely.by' : t('Оффлайн')}
             </span>
             <span className="hero-note">{t('Запускает выбранные сборки')}</span>
           </div>
@@ -124,7 +136,7 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
       )}
 
       {ctx.accounts.length === 0 ? (
-        <Empty text={t('Аккаунтов пока нет. Войди через Microsoft или добавь оффлайн-ник.')} />
+        <Empty text={t('Добавь аккаунт в разделе «Аккаунты»')} />
       ) : (
         <div className="list">
           {ctx.accounts.map((a) => (
@@ -133,13 +145,13 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
               <div className="list-main">
                 <div className="list-title">
                   {a.nick}
-                  <span className={`badge${a.kind === 'microsoft' ? ' badge-accent' : ''}`}>
-                    {a.kind === 'microsoft' ? 'Microsoft' : t('Оффлайн')}
+                  <span className={`badge${a.kind !== 'offline' ? ' badge-accent' : ''}`}>
+                    {a.kind === 'microsoft' ? 'Microsoft' : a.kind === 'ely' ? 'Ely.by' : t('Оффлайн')}
                   </span>
                   {ctx.activeAccount === a.id && <span className="badge badge-ok">{t('активный')}</span>}
                 </div>
                 <div className="list-sub muted mono">
-                  {a.kind === 'microsoft'
+                  {a.kind !== 'offline'
                     ? (a.uuid ? a.uuid : t('Сессия не подтверждена — обнови'))
                     : t('Играет без проверки лицензии')}
                 </div>
@@ -176,6 +188,7 @@ export function AccountsScreen({ ctx }: { ctx: AppCtx }) {
           onClose={() => setAddOpen(false)}
         />
       )}
+      {elyOpen && <ElyLogin ctx={ctx} close={() => setElyOpen(false)} />}
       {msOpen && (
         <MsLoginModal
           ctx={ctx}
@@ -370,6 +383,40 @@ function MsLoginModal({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
           <button className="btn" onClick={onClose}>{t('Закрыть')}</button>
         </div>
       </div>
+    </Modal>
+  )
+}
+
+function ElyLogin({ ctx, close }: { ctx: AppCtx; close: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <Modal title="Ely.by" onClose={() => { if (!busy) close() }}>
+      <form className="form" autoComplete="off" onSubmit={async (event) => {
+        event.preventDefault()
+        if (busy) return
+        const data = new FormData(event.currentTarget)
+        setBusy(true)
+        setError('')
+        try {
+          const account = await elyLogin(String(data.get('username')), String(data.get('password')), String(data.get('code')).trim())
+          await ctx.saveAccounts([...ctx.accounts.filter(a => a.id !== account.id), account], account.id)
+          close()
+        } catch (e) {
+          setError(t(errorText(e)))
+        } finally {
+          setBusy(false)
+        }
+      }}>
+        <Field label={t('Ник или почта')}><input name="username" className="input" required autoFocus disabled={busy} /></Field>
+        <Field label={t('Пароль')}><input name="password" className="input" type="password" required disabled={busy} /></Field>
+        <Field label={t('Код 2FA (если включён)')}><input name="code" className="input" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} disabled={busy} /></Field>
+        <ErrorBox text={error} />
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={close} disabled={busy}>{t('Отмена')}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy && <Spinner />}{t('Войти')}</button>
+        </div>
+      </form>
     </Modal>
   )
 }

@@ -34,7 +34,11 @@ pub(crate) fn zip_add_overrides(
 ) -> Result<(), String> {
     use std::io::Write;
     for sub in subs {
-        for entry in walk(&pdir.join(sub)) {
+        let root = pdir.join(sub);
+        if root.is_symlink() {
+            continue;
+        }
+        for entry in walk(&root) {
             let name = entry
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
@@ -525,6 +529,32 @@ fn mrpack_loader_key(loader_id: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod export_name_tests {
     use super::*;
+
+    #[test]
+    fn overrides_include_local_mods_but_no_worlds_or_linked_config() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path();
+        for dir in ["mods", "saves"] {
+            std::fs::create_dir(base.join(dir)).unwrap();
+            std::fs::write(base.join(dir).join("local.jar"), b"local").unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(base.join("saves"), base.join("config")).unwrap();
+        let mut writer = zip::ZipWriter::new(tempfile::tempfile().unwrap());
+        zip_add_overrides(
+            &mut writer,
+            base,
+            &["mods", "config"],
+            &Default::default(),
+            Default::default(),
+        )
+        .unwrap();
+        let archive = zip::ZipArchive::new(writer.finish().unwrap()).unwrap();
+        assert_eq!(
+            archive.file_names().map(Result::unwrap).collect::<Vec<_>>(),
+            ["overrides/mods/local.jar"]
+        );
+    }
 
     #[test]
     fn empty_title_never_lets_the_build_name_escape_exports() {

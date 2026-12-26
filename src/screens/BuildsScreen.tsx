@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import type { AppCtx } from '../App'
 import {
-  createProfile,
   deleteProfile,
   duplicateProfile,
   errorText,
-  listLoaderVersions,
   listLogs,
-  listVersionsTyped,
   loadProfileSettings,
   openProfileFolder,
   pickJavaPath,
@@ -19,8 +16,6 @@ import {
   setProfileLoader,
   setProfileRam,
   loaderId,
-  type LoaderBuild,
-  type McVersion,
   type Profile,
   type ProfileSettings,
 } from '../api'
@@ -52,13 +47,9 @@ import {
   IconTrash,
 } from '../icons'
 
-const LOADERS: { id: string; label: string }[] = [
-  { id: 'vanilla', label: 'Vanilla (без загрузчика)' },
-  { id: 'fabric', label: 'Fabric' },
-  { id: 'quilt', label: 'Quilt' },
-  { id: 'forge', label: 'Forge' },
-  { id: 'neoforge', label: 'NeoForge' },
-]
+import { LOADERS, LoaderChoices } from './LoaderChoices'
+
+const BuildDialog = lazy(() => import('./BuildDialog'))
 
 function loaderName(id: string): string {
   const found = LOADERS.find((l) => l.id === id)
@@ -70,6 +61,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [settingsFor, setSettingsFor] = useState<Profile | null>(null)
   const [logsFor, setLogsFor] = useState<Profile | null>(null)
+  const [transfer, setTransfer] = useState(false)
   const [renameFor, setRenameFor] = useState<Profile | null>(null)
   const [icons, setIcons] = useState<BuildIconOverrides>(loadBuildIcons)
 
@@ -120,6 +112,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="screen builds-screen">
       <PageHead title={t('Сборки')} subtitle={t('Версии Minecraft, загрузчики и установленный контент')}>
+        <button className="btn" onClick={() => setTransfer(true)}><IconFolder size={16} />{t('Перенос сборок')}</button>
         <button className="btn btn-primary" onClick={() => setCreateOpen(true)}>
           <IconPlus size={16} />
           {t('Новая сборка')}
@@ -356,7 +349,11 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
         </>
       )}
 
-      {createOpen && <CreateBuildModal ctx={ctx} onClose={() => setCreateOpen(false)} />}
+      {(createOpen || transfer) && (
+        <Suspense fallback={<Spinner />}>
+          <BuildDialog ctx={ctx} transfer={transfer} selected={selected?.name} onClose={() => { setCreateOpen(false); setTransfer(false) }} />
+        </Suspense>
+      )}
       {settingsFor && (
         <ProfileSettingsModal
           ctx={ctx}
@@ -370,119 +367,6 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
       {logsFor && <LogsModal profile={logsFor} onClose={() => setLogsFor(null)} />}
       {renameFor && <RenameModal ctx={ctx} profile={renameFor} onClose={() => setRenameFor(null)} />}
     </div>
-  )
-}
-
-function CreateBuildModal({ ctx, onClose }: { ctx: AppCtx; onClose: () => void }) {
-  const [versions, setVersions] = useState<McVersion[]>([])
-  const [versionsErr, setVersionsErr] = useState('')
-  const [name, setName] = useState(() => t('Новая сборка'))
-  const [version, setVersion] = useState('')
-  const [loader, setLoader] = useState('vanilla')
-  const [loaderVersions, setLoaderVersions] = useState<LoaderBuild[]>([])
-  const [loaderVersion, setLoaderVersion] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-
-  useEffect(() => {
-    let alive = true
-    listVersionsTyped()
-      .then((list) => {
-        if (!alive) return
-        setVersions(list)
-        const first = list.find((v) => v.kind === 'release') || list[0]
-        if (first) setVersion(first.id)
-      })
-      .catch((e) => alive && setVersionsErr(errorText(e)))
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    setLoaderVersions([])
-    setLoaderVersion('')
-    if (!version || loader === 'vanilla') return
-    listLoaderVersions(loader, version)
-      .then((list) => {
-        if (!alive) return
-        setLoaderVersions(list)
-        const pick = list.find((v) => v.recommended) || list.find((v) => v.stable) || list[0]
-        if (pick) setLoaderVersion(pick.version)
-      })
-      .catch((e) => alive && setErr(errorText(e)))
-    return () => {
-      alive = false
-    }
-  }, [loader, version])
-
-  const submit = async () => {
-    setErr('')
-    const n = name.trim()
-    if (!n) {
-      setErr(t('Введи название сборки'))
-      return
-    }
-    if (!version) {
-      setErr(t('Выбери версию Minecraft'))
-      return
-    }
-    setBusy(true)
-    try {
-      const prof = await createProfile(n, version, loader === 'fabric', loader, null, loader === 'vanilla' ? null : loaderVersion || null)
-      await ctx.reloadProfiles()
-      ctx.setActiveProfile(prof.name)
-      toast(t('Сборка «{name}» создана', { name: prof.name }), 'success')
-      onClose()
-    } catch (e) {
-      setErr(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal title={t('Новая сборка')} onClose={onClose}>
-      <div className="form">
-        <Field label={t('Название')}>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label={t('Версия Minecraft')}>
-          {versionsErr ? <ErrorBox text={versionsErr} /> : (
-            <select className="input" value={version} onChange={(e) => setVersion(e.target.value)}>
-              {versions.map((v) => (
-                <option key={v.id + v.kind} value={v.id}>
-                  {v.id}{v.kind === 'release' ? '' : v.kind === 'snapshot' ? ` (${t('снапшот')})` : ` (${v.kind})`}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label={t('Загрузчик')}>
-          <select className="input" value={loader} onChange={(e) => setLoader(e.target.value)}>
-            {LOADERS.map((l) => <option key={l.id} value={l.id}>{t(l.label)}</option>)}
-          </select>
-        </Field>
-        {loader !== 'vanilla' && (
-          <Field label={t('Версия загрузчика')} hint={loaderVersions.length === 0 ? t('Загрузки списка версий…') : undefined}>
-            <select className="input" value={loaderVersion} onChange={(e) => setLoaderVersion(e.target.value)}>
-              {loaderVersions.map((v) => (
-                <option key={v.version} value={v.version}>
-                  {v.version}{v.recommended ? ` — ${t('рекомендуемая')}` : v.stable ? '' : ` — ${t('тестовая')}`}
-                </option>
-              ))}
-              {loaderVersions.length === 0 && <option value="">{version ? t('Нет доступных версий') : ''}</option>}
-            </select>
-          </Field>
-        )}
-        <ErrorBox text={err} />
-        <div className="form-actions">
-          <button className="btn" onClick={onClose}>{t('Отмена')}</button>
-          <button className="btn btn-primary" disabled={busy} onClick={() => void submit()}>{busy ? t('Создаём…') : t('Создать')}</button>
-        </div>
-      </div>
-    </Modal>
   )
 }
 
@@ -671,11 +555,7 @@ function ProfileSettingsModal({
               <Field label={t('Версия Minecraft')}>
                 <input className="input" value={version} onChange={(e) => setVersion(e.target.value)} />
               </Field>
-              <Field label={t('Загрузчик')}>
-                <select className="input" value={loader} onChange={(e) => setLoader(e.target.value)}>
-                  {LOADERS.map((l) => <option key={l.id} value={l.id}>{t(l.label)}</option>)}
-                </select>
-              </Field>
+              <LoaderChoices value={loader} change={id => { setLoader(id); setLoaderVersion('') }} />
               <Field label={t('Версия загрузчика')} hint={t('Пусто — рекомендуемая')}>
                 <input className="input" value={loaderVersion} onChange={(e) => setLoaderVersion(e.target.value)} />
               </Field>

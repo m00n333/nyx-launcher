@@ -277,3 +277,75 @@ pub async fn install_modpack_version(
 ) -> Result<engine::Profile, String> {
     engine::install_modpack_ver(app, slug, Some(version_id), None).await
 }
+
+#[tauri::command]
+pub async fn transfer_import(
+    app: tauri::AppHandle,
+    folder: bool,
+) -> Result<engine::Profile, String> {
+    if !folder {
+        return engine::import_pack_file(app, None).await;
+    }
+    let path = engine::pick_folder(engine::dialog())
+        .await
+        .ok_or("Отменено")?;
+    engine::import_pack_path(app, path).await
+}
+
+#[tauri::command]
+pub async fn transfer_export(profile: String) -> Result<(), String> {
+    let p = engine::load_profiles()
+        .into_iter()
+        .find(|p| p.name == profile)
+        .ok_or("Сборка не найдена")?;
+    let dest = engine::save_file(
+        engine::dialog()
+            .add_filter("Modrinth", &["mrpack"])
+            .set_file_name(format!(
+                "{}.mrpack",
+                engine::export_file_stem(&profile, &profile)
+            )),
+    )
+    .await
+    .ok_or("Отменено")?;
+    if !dest
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mrpack"))
+    {
+        return Err("Выбери файл .mrpack".into());
+    }
+    let loader = if p.loader_id() == "vanilla" {
+        None
+    } else {
+        engine::export_loader_build(&profile).await
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let parent = dest.parent().ok_or("Выбери папку для экспорта")?;
+        if parent
+            .canonicalize()
+            .map_err(|e| e.to_string())?
+            .starts_with(
+                engine::profile_dir(&profile)
+                    .canonicalize()
+                    .map_err(|e| e.to_string())?,
+            )
+        {
+            return Err("Сохрани архив вне папки сборки".to_string());
+        }
+        let temp = tempfile::NamedTempFile::new_in(parent)
+            .map_err(|e| e.to_string())?
+            .into_temp_path();
+        engine::export_mrpack(
+            profile.clone(),
+            temp.to_str().ok_or("Неверный путь")?.to_owned(),
+            profile,
+            "1.0.0".into(),
+            String::new(),
+            loader,
+        )?;
+        temp.persist(dest).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(())
+}

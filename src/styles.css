@@ -7170,3 +7170,58 @@ html[data-winter='true'] .pv-head::after { z-index: -1; }
   }
   html[data-winter='true'] .winter-snow::after { animation-duration: 29s; }
 }
+
+/* Build creation: keep every choice inside the themed dialog. */
+.version-filters, .version-filters label, .version-toggle.input, .version-results button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.version-filters { flex-wrap: wrap; gap: 6px 14px; }
+.version-filters .field-label { margin-right: auto; }
+.version-filters label { gap: 5px; cursor: pointer; font-size: 12px; color: var(--text-2); min-height: 26px; }
+.version-filters input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.version-filters input:disabled { opacity: 1; }
+.version-picker { min-width: 0; }
+.version-toggle.input { width: 100%; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.version-toggle svg { transform: rotate(90deg); }
+.version-toggle[aria-expanded=true] svg { transform: rotate(-90deg); }
+.version-picker small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.version-panel {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 6px;
+  margin-top: 5px;
+}
+.version-results { max-height: min(174px, 26vh); overflow-y: auto; margin-top: 5px; overscroll-behavior: contain; }
+.version-results button, .loader-choices button {
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  min-height: 34px;
+}
+.version-results button { width: 100%; font-variant-numeric: tabular-nums; }
+.version-results button:hover, .loader-choices button:hover { background: var(--hover); }
+.version-results button[aria-pressed=true], .loader-choices button[aria-pressed=true] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-text);
+  font-weight: 650;
+}
+.version-results button:focus-visible, .loader-choices button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.version-results > span { display: block; padding: 10px; text-align: center; }
+.loader-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  border-radius: var(--radius);
+  background: var(--well);
+  padding: 4px;
+  gap: 3px;
+}
+.loader-choices button { padding-inline: 3px; }
+.btn.build-export { white-space: normal; overflow-wrap: anywhere; height: auto; }

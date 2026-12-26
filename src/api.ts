@@ -96,7 +96,7 @@ export const readLog = (profile: string, name: string) => invoke<string>('read_l
 // ---------------------------------------------------------------- launch
 
 export interface LaunchAuth {
-  kind: 'offline' | 'microsoft'
+  kind: 'offline' | 'microsoft' | 'ely'
   accountId?: string
   uuid?: string
   xuid?: string
@@ -137,7 +137,7 @@ export const quickPlay = (
 export interface Account {
   id: string
   nick: string
-  kind: 'offline' | 'microsoft'
+  kind: 'offline' | 'microsoft' | 'ely'
   uuid?: string
   xuid?: string
 }
@@ -572,3 +572,9 @@ export const formatDate = (unixSeconds: number): string => {
     return '—'
   }
 }
+
+export const elyLogin = (username: string, password: string, code: string) =>
+  invoke<Account>('ely_login', { username, password, code })
+export const elyForget = (accountId: string) => invoke<void>('ely_forget', { accountId })
+export const transferImport = (folder: boolean) => invoke<Profile>('transfer_import', { folder })
+export const transferExport = (profile: string) => invoke<void>('transfer_export', { profile })

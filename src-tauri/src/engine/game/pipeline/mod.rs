@@ -41,12 +41,13 @@ impl AuthSource {
     fn expected_yggdrasil(&self) -> String {
         match self {
             AuthSource::Ready(a) => a.yggdrasil.clone(),
+            AuthSource::Account(Some(a)) if a.kind.as_deref() == Some("ely") => ELY_SERVER.into(),
             AuthSource::Account(_) => String::new(),
         }
     }
 
     fn pending(&self) -> bool {
-        false
+        matches!(self, AuthSource::Account(Some(a)) if a.kind.as_deref() == Some("ely"))
     }
 }
 
@@ -60,7 +61,12 @@ async fn sign_in(app: AppHandle, source: AuthSource, nick: String) -> Result<Arc
     let (auth, nick) = match source {
         AuthSource::Ready(auth) => (auth, nick),
         AuthSource::Account(args) => {
-            let r = resolve_launch_auth(&app, args).await;
+            let r = match args {
+                Some(a) if a.kind.as_deref() == Some("ely") => {
+                    resolve_ely(a.account_id.as_deref().unwrap_or_default()).await?
+                }
+                other => resolve_launch_auth(&app, other).await,
+            };
             (r.auth, r.nick.unwrap_or(nick))
         }
     };
@@ -131,6 +137,9 @@ async fn skin_server(
                 prefetched: Some(prefetched),
                 held: Some(Arc::new(jar)),
             }))
+        }
+        Ygg::NoReply(e) | Ygg::NoAgent(e) if auth.yggdrasil == ELY_SERVER => {
+            Err(format!("Ely.by: {e}"))
         }
         Ygg::NoReply(e) => {
             warn(

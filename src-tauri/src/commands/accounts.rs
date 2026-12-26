@@ -1,5 +1,5 @@
 // UI commands about accounts: Discord status, Microsoft and Ely.by login, skins and capes.
-// The launcher never sees the password: login uses a code on the Microsoft or Ely.by site. Tokens are not given to the UI, they come from secrets.rs.
+// The webview never receives stored credentials.
 use crate::engine;
 
 #[tauri::command]
@@ -134,4 +134,17 @@ pub async fn account_face(
     kind: String,
 ) -> Result<String, String> {
     engine::account_face(account_id, nick, kind).await
+}
+
+#[tauri::command]
+pub async fn ely_login(
+    username: String,
+    password: String,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    engine::ely_login(username, password, code).await
+}
+#[tauri::command(async)]
+pub fn ely_forget(account_id: String) -> Result<(), String> {
+    crate::secrets::delete(&format!("ely:{account_id}"))
 }

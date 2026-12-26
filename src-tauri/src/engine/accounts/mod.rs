@@ -1,4 +1,6 @@
 // List of account login modules: Microsoft, Yggdrasil and session storage.
+mod ely;
+pub use ely::*;
 mod microsoft;
 mod session;
 mod store;

@@ -246,7 +246,7 @@ export default function App() {
           const list = book.accounts.map((a) => ({
             id: String(a.id),
             nick: String(a.nick),
-            kind: a.kind === 'microsoft' ? 'microsoft' : 'offline',
+            kind: a.kind === 'microsoft' || a.kind === 'ely' ? a.kind : 'offline',
             uuid: typeof a.uuid === 'string' ? a.uuid : undefined,
             xuid: typeof a.xuid === 'string' ? a.xuid : undefined,
           })) as Account[]
@@ -307,9 +307,9 @@ export default function App() {
       }
       let nick = 'Player'
       let auth: LaunchAuth = { kind: 'offline' }
-      if (acc?.kind === 'microsoft') {
+      if (acc?.kind === 'microsoft' || acc?.kind === 'ely') {
         nick = acc.nick
-        auth = { kind: 'microsoft', accountId: acc.id, uuid: acc.uuid, xuid: acc.xuid }
+        auth = { kind: acc.kind, accountId: acc.id, uuid: acc.uuid, xuid: acc.xuid }
       } else if (acc) {
         nick = acc.nick
         auth = { kind: 'offline', accountId: acc.id }
@@ -482,7 +482,7 @@ export default function App() {
               <span className="rail-account-main">
                 <span className="rail-account-name">{activeAcc.nick}</span>
                 <span className="rail-account-kind">
-                  {activeAcc.kind === 'microsoft' ? 'Microsoft' : t('Оффлайн')}
+                  {activeAcc.kind === 'microsoft' ? 'Microsoft' : activeAcc.kind === 'ely' ? 'Ely.by' : t('Оффлайн')}
                 </span>
               </span>
             </button>
