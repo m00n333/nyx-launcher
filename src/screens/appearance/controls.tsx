@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { sanitizeHex } from '../../appearance'
 import { t } from '../../i18n'
+import { IconRefresh } from '../../icons'
 
 export function rangeFill(percent: number): CSSProperties {
   return { '--fill': `${Math.min(100, Math.max(0, percent))}%` } as CSSProperties
@@ -179,9 +180,10 @@ export function ThemeColorField({
           className="btn btn-sm btn-ghost color-reset"
           disabled={!value}
           title={t('Вернуть цвет «{label}» из темы', { label })}
+          aria-label={t('Вернуть цвет «{label}» из темы', { label })}
           onClick={() => onChange(null)}
         >
-          {t('С темы')}
+          <IconRefresh size={15} />
         </button>
       </div>
     </div>

@@ -1,9 +1,11 @@
+import { NightScene } from '../../StarScene'
 import { t } from '../../i18n'
 import { IconPlay, NyxMark } from '../../icons'
 
 export function AppearancePreview() {
   return (
     <div className="appearance-preview-wrap" aria-hidden="true">
+      <div className="appearance-label">{t('Предпросмотр')}</div>
       <div className="appearance-preview">
         <div className="appearance-preview-bg" />
         <div className="appearance-preview-shell">
@@ -27,34 +29,19 @@ export function AppearancePreview() {
           </div>
           <div className="appearance-preview-main">
             <div className="pv-head">
-              <span className="pv-title">{t('Сборки')}</span>
-              <span className="pv-btn pv-btn-primary pv-play"><IconPlay size={15} />{t('Играть')}</span>
-            </div>
-            <div className="pv-cards">
-              <div className="pv-card">
-                <span className="pv-thumb" />
-                <span className="pv-lines">
-                  <i />
-                  <i />
-                </span>
-              </div>
-              <div className="pv-card">
-                <span className="pv-thumb" />
-                <span className="pv-lines">
-                  <i />
-                  <i />
-                </span>
-              </div>
-            </div>
-            <div className="pv-row">
-              <span className="pv-badge mono">1.21.4</span>
-              <span className="pv-rowtext">Fabric</span>
-              <span className="pv-chip" />
+              <NightScene />
+              <strong>Minecraft</strong>
+              <span>Fabric · 1.21.4</span>
+              <span className="pv-btn pv-btn-primary pv-play"><IconPlay size={13} />{t('Играть')}</span>
             </div>
             <div className="pv-row pv-row-selected">
               <span className="pv-dot" />
-              <span className="pv-rowtext">NeoForge</span>
+              <span className="pv-rowtext">Fabric</span>
               <span className="pv-badge pv-badge-accent">{t('Выбрано')}</span>
+            </div>
+            <div className="pv-row">
+              <span className="pv-rowtext">NeoForge</span>
+              <span className="pv-badge mono">1.21.1</span>
             </div>
             <div className="pv-input">
               <span className="pv-placeholder">{t('Поиск по контенту…')}</span>
@@ -72,7 +59,6 @@ export function AppearancePreview() {
           </div>
         </div>
       </div>
-      <p className="appearance-preview-caption">{t('Живой предпросмотр: цвета, радиусы, плотность, границы и эффекты')}</p>
     </div>
   )
 }

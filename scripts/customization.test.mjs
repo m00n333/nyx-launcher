@@ -69,3 +69,13 @@ test('Modrinth recovers from a failed request and a missing total', async () => 
     expect((await request()).total_hits).toBe(41)
   } finally { globalThis.fetch = original }
 })
+
+test('winter is opt-in, round-trips and preserves custom colors and backgrounds', () => {
+  const legacy = { skin: 'paper', accent: '#aa3355', panelColor: '#ffeedd', bgMode: 'gradient' }
+  const original = normalizeAppearance(legacy)
+  expect(original.winter).toBe(false)
+  expect(normalizeAppearance({ winter: 'true' }).winter).toBe(false)
+  const saved = parseThemeFile(serializeTheme({ ...original, winter: true }))
+  expect(saved.winter).toBe(true)
+  expect(normalizeAppearance({ ...saved, winter: false })).toEqual(original)
+})

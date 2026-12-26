@@ -223,9 +223,7 @@ export function AppearanceSection() {
       <div className="workshop-head">
         <div>
           <h2>{t('Оформление')}</h2>
-          <p className="section-hint">
-            {t('Тема, цвета, геометрия, фон и эффекты. Изменения применяются сразу и сохраняются автоматически.')}
-          </p>
+          <p className="section-hint">{t('Изменения сохраняются автоматически')}</p>
         </div>
         <div className="workshop-actions">
           <button
@@ -298,7 +296,29 @@ export function AppearanceSection() {
           </div>
         </div>
 
-        <AppearancePreview />
+        <div className="studio-aside">
+          <label className="winter-option">
+            <span className="winter-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                {[0, 60, 120, 180, 240, 300].map(angle => (
+                  <path key={angle} transform={`rotate(${angle} 12 12)`} d="M12 12V1m-3 2 3 3 3-3" />
+                ))}
+              </svg>
+              {t('Зимний стиль')}
+            </span>
+            <span className="winter-description">{t('Снег и лунная панорама')}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="sr-only"
+              aria-label={t('Зимний стиль')}
+              checked={a.winter}
+              onChange={e => update({ winter: e.target.checked })}
+            />
+            <span className="winter-track" aria-hidden="true" />
+          </label>
+          <AppearancePreview />
+        </div>
       </div>
 
       <input

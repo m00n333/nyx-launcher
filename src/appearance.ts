@@ -45,6 +45,7 @@ export const BUTTON_DEFAULTS = {
 }
 
 export interface Appearance extends Readonly<typeof BUTTON_DEFAULTS> {
+  winter: boolean
   uiStyle: InterfaceStyle
   skin: SkinId
   accent: string
@@ -169,6 +170,7 @@ export const GRADIENTS: GradientPreset[] = [
 ]
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  winter: false,
   ...BUTTON_DEFAULTS,
   uiStyle: 'standard',
   skin: 'paper',
@@ -368,6 +370,7 @@ export function normalizeAppearance(raw: unknown): Appearance {
     playHeight: typeof src.playHeight === 'number' ? numberIn(src.playHeight, 44, 80, 56) : null,
     playLook: src.playLook === 'solid' || src.playLook === 'gradient' ? src.playLook : 'orbit',
     playIcon: src.playIcon !== false,
+    winter: src.winter === true,
     uiStyle: uiStyle === 'game' || uiStyle === 'motion' ? uiStyle : DEFAULT_APPEARANCE.uiStyle,
     skin,
     accent,
@@ -440,6 +443,7 @@ function backgroundLayer(a: Appearance): string {
 export function applyAppearance(input: Appearance): void {
   const a = normalizeAppearance(input)
   const root = document.documentElement
+  root.dataset.winter = String(a.winter)
   root.dataset.uiStyle = a.uiStyle
   root.dataset.skin = a.skin
   root.dataset.navCustom = String(!!a.navColor)

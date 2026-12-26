@@ -1,4 +1,9 @@
 export const en: Record<string, string> = {
+  "Зимний стиль": "Winter style",
+  "Снег и лунная панорама": "Snow and a moonlit landscape",
+  "Предпросмотр": "Preview",
+  "Изменения сохраняются автоматически": "Changes are saved automatically",
+  "Смена темы сбросит свои цвета": "Changing themes resets custom colors",
   "Вид каталога": "Catalog view",
   "Плитка": "Tiles",
   "Кнопки": "Buttons",

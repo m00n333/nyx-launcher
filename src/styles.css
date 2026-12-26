@@ -4330,143 +4330,117 @@ select.input {
 .skin-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .skin-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  padding: 5px;
   min-width: 0;
-  padding: 8px;
-  border: var(--line-w) solid transparent;
-  --stroke: var(--line);
-  box-shadow: inset 0 0 0 var(--line-w) var(--stroke);
   border-radius: var(--radius);
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
+  border: 1px solid var(--line);
   text-align: left;
-  transition: --stroke 140ms var(--ease), background 140ms var(--ease);
+  background: transparent;
+  cursor: pointer;
 }
 
-.skin-card:hover {
-  --stroke: var(--line-strong);
-}
-
+.skin-card:hover { background: var(--surface-2); }
 .skin-card.selected {
-  --stroke: var(--accent);
+  border-color: var(--accent);
   background: var(--accent-soft);
 }
 
 .skin-preview {
-  position: relative;
-  display: block;
-  height: 58px;
+  display: grid;
+  place-items: end center;
+  height: 63px;
+  border-radius: max(2px, calc(var(--radius) - 5px));
   overflow: hidden;
-  border: 1px solid transparent;
-  --stroke: var(--line);
-  box-shadow: inset 0 0 0 1px var(--stroke);
-  border-radius: calc(var(--radius-sm) - 1px);
+  box-shadow: inset 0 0 0 1px #ffffff1a;
 }
 
-.skin-preview-panel {
+.skin-window {
+  position: relative;
+  width: 76%;
+  height: 80%;
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+  box-shadow: 0 2px 14px #0002, 0 0 0 1px #80808044;
+}
+
+.skin-rail { position: absolute; inset: 0 76% 0 0; }
+.skin-window::before, .skin-window::after, .skin-action {
   position: absolute;
+  left: 33%;
   top: 24%;
-  left: 26%;
-  width: 56%;
-  height: 52%;
-  border-radius: 5px;
-}
-
-.skin-preview-text {
-  position: absolute;
-  top: 35%;
-  left: 33%;
-  width: 34%;
+  width: 44%;
   height: 4px;
-  border-radius: 2px;
-  opacity: 0.9;
-}
-
-.skin-preview-accent {
-  position: absolute;
-  bottom: 16%;
-  left: 33%;
-  width: 24%;
-  height: 10px;
   border-radius: 4px;
+  background: currentColor;
+  content: '';
 }
 
-.skin-check {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-}
+.skin-window::after { top: 42%; width: 29%; height: 3px; opacity: .38; }
+.skin-action { top: 65%; width: 33%; height: 9px; }
 
 .skin-card-name {
-  hyphens: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 0 4px 3px;
   overflow-wrap: anywhere;
   color: var(--text);
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 12px;
+  font-weight: 650;
 }
+
+.skin-card-name svg { flex: none; color: var(--accent-text); }
 
 /* colour fields */
 
 .theme-colors {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  gap: 6px;
 }
 
 .color-setting {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.color-setting-head {
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  min-width: 0;
+  padding: 5px 8px 5px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
 }
 
-.color-setting-label {
-  color: var(--text-2);
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.color-origin {
-  color: var(--faint);
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.color-origin.custom {
-  color: var(--accent-text);
-}
-
-.color-setting-controls {
+.color-setting-head, .color-setting-controls {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.color-setting-head { flex: 1 1 95px; }
+.color-setting-label { color: var(--text); font-size: 13px; font-weight: 600; }
+.color-origin { color: var(--muted); font-size: 11px; }
+.color-origin.custom { color: var(--accent-text); }
+.color-setting-controls { margin-left: auto; }
+.color-setting-controls .color-input { width: 32px; height: 32px; }
+.color-setting-controls .color-hex {
+  flex: 0 1 11ch;
+  height: 32px;
+  padding: 0 9px;
+  background: var(--surface);
+  text-transform: uppercase;
+}
+
+.color-setting-controls .color-reset { min-height: 32px; padding: 6px; }
+.color-input::-moz-color-swatch { border: 0; border-radius: max(0px, calc(var(--radius-sm) - 3px)); }
 
 .color-input {
   flex: none;
@@ -4819,12 +4793,77 @@ select.input {
 
 /* live preview */
 
-.appearance-preview-wrap {
+.studio-aside {
   position: sticky;
   top: 0;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.winter-option {
+  position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 158px;
+  padding: 20px;
+  gap: 6px;
+  border-radius: var(--radius-lg);
+  color: #f3f9ff;
+  background: #081432;
+  box-shadow: inset 0 0 0 1px #a1d4ff3b;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.winter-title, .winter-description {
+  max-width: 62%;
+  text-shadow: 0 1px 5px #081639;
+  z-index: 1;
+}
+
+.winter-title {
+  display: flex;
   gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.winter-title svg { width: 22px; flex: none; color: #a3e6ff; }
+.winter-description { font-size: 13px; color: #d4e5ff; }
+
+.winter-track {
+  z-index: 1;
+  width: 44px;
+  height: 25px;
+  border-radius: 20px;
+  padding: 4px;
+  margin-top: 10px;
+  background: #445575;
+  box-shadow: inset 0 0 0 1px #c8ddff73;
+}
+
+.winter-track::before {
+  display: block;
+  content: '';
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: white;
+}
+
+.winter-option input:focus-visible + .winter-track { outline: 2px solid white; outline-offset: 3px; }
+.winter-option input:checked + .winter-track { background: #99e5ff; }
+.winter-option input:checked + .winter-track::before { transform: translateX(19px); background: #102040; }
+.winter-option:hover .winter-track { box-shadow: inset 0 0 0 1px #fff; }
+
+.appearance-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -4957,22 +4996,32 @@ select.input {
 }
 
 .pv-head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: var(--actions-align);
-  gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line-strong);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px;
+  border-radius: var(--radius);
+  color: var(--rail-text);
+  background: var(--rail);
+  font-size: 10px;
 }
 
-.pv-title {
-  flex-basis: 100%;
-  overflow-wrap: anywhere;
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+.pv-head strong { font-size: 17px; line-height: 1.2; }
+.pv-head .pv-play { margin-top: 7px; padding: 5px 12px; }
+html .pv-head .night-scene {
+  display: block;
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: auto;
+  right: 0;
+  width: 72%;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent, black 52%);
 }
 
 .pv-btn {
@@ -4996,53 +5045,6 @@ select.input {
   --stroke: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
-}
-
-.pv-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.pv-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 7px;
-  border: var(--line-w) solid transparent;
-  --stroke: var(--line);
-  box-shadow: inset 0 0 0 var(--line-w) var(--stroke);
-  border-radius: calc(var(--radius-sm) + 1px);
-  background: var(--surface);
-}
-
-.pv-thumb {
-  display: block;
-  height: 34px;
-  border: 1px solid transparent;
-  --stroke: var(--line);
-  box-shadow: inset 0 0 0 1px var(--stroke);
-  border-radius: 5px;
-  background: var(--well);
-}
-
-.pv-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.pv-lines i {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line-strong);
-}
-
-.pv-lines i:last-child {
-  width: 60%;
-  background: var(--line);
 }
 
 .pv-row {
@@ -5083,14 +5085,6 @@ select.input {
 
 .pv-row-selected .pv-dot {
   background: var(--accent);
-}
-
-.pv-chip {
-  flex: none;
-  width: 28px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--surface-3);
 }
 
 .pv-badge {
@@ -5165,12 +5159,6 @@ select.input {
   font-size: 9.5px;
 }
 
-.appearance-preview-caption {
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.45;
-  text-align: center;
-}
 /* ============================================================ misc panels & glyphs */
 
 .settings-panel {
@@ -5372,7 +5360,6 @@ html[data-cards='list'] .texture-actions {
   .account-hero,
   .workshop-panel,
   .appearance-preview-side,
-  .pv-card,
   .pv-row,
   .pv-account,
   .pv-nav.active,
@@ -6029,10 +6016,8 @@ html[data-cards='list'] .texture-actions {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .appearance-preview-wrap {
-    position: static;
-    order: -1;
-  }
+  .studio-aside { display: contents; }
+  .winter-option { order: -1; }
 
   .appearance-preview {
     min-height: 320px;
@@ -7115,3 +7100,73 @@ html .hero-play.play-cta:not(.is-stop):hover:not(:disabled) { background-color: 
 .catalog-switch button:last-child[aria-pressed="true"] svg { color: #ed672b; }
 .catalog-switch button:focus-visible { outline: 2px solid var(--accent); }
 .catalog-switch button:disabled { opacity: .65; cursor: wait; }
+
+
+/* Seasonal artwork lives behind the controls and leaves the user's palette intact. */
+html[data-winter='true'] :is(.hero-art, .first-run-art, .pv-head) {
+  position: relative;
+  overflow: hidden;
+  background: #081432;
+}
+
+html[data-winter='true'][data-ui-style='standard'] .first-run-art { min-height: 200px; }
+html[data-winter='true'] .pv-head { color: #f3f9ff; }
+
+/* Cap the panorama by height so wide windows keep both moon and cabin in view. */
+.winter-option::before,
+html[data-winter='true'] :is(.hero-art, .first-run-art, .pv-head)::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  aspect-ratio: 2.55;
+  max-width: 100%;
+  background: url('./assets/winter.svg') 68% 46% / cover;
+  mask-image: linear-gradient(to right, transparent, black 35%);
+}
+
+.winter-option::before { mask-image: linear-gradient(to right, transparent, black 54%); }
+html[data-winter='true'] .pv-head::before { z-index: -1; }
+
+html[data-winter='true'] :is(.hero-art, .first-run-art) > :not(.hero-tag),
+html[data-winter='true'] .pv-head .night-scene { display: none; }
+
+html[data-winter='true'] .winter-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: .54;
+  background: linear-gradient(155deg, #4c80c629, transparent 60%, #95f6ff1f);
+}
+
+html[data-winter='true'] :is(.winter-snow, .winter-option, .hero-art, .first-run-art, .pv-head)::after {
+  position: absolute;
+  content: '';
+  inset: -240px -60px 0 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 9% 14%, #fff 1px, transparent 2px),
+    radial-gradient(circle at 42% 27%, #ebf9ffc9 1.4px, transparent 2px),
+    radial-gradient(circle at 77% 8%, #fafaffdf 1px, transparent 1.4px),
+    radial-gradient(circle at 86% 51%, #fdffff96 2px, transparent 3px),
+    radial-gradient(circle at 25% 65%, #fff 1px, transparent 2px),
+    radial-gradient(circle at 59% 73%, #a8d7ffab 1px, transparent 2px),
+    radial-gradient(circle at 70% 93%, #fff 1px, transparent 1.4px);
+  background-size: 220px 240px;
+}
+
+html[data-winter='true'] .pv-head::after { z-index: -1; }
+
+@keyframes nyx-snow {
+  50% { transform: translate3d(-28px, 120px, 0); }
+  to { transform: translate3d(0, 240px, 0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .winter-track::before { transition: transform .18s ease; }
+  html[data-winter='true'] :is(.winter-snow, .winter-option, .hero-art, .first-run-art, .pv-head)::after {
+    animation: nyx-snow 14s linear infinite;
+  }
+  html[data-winter='true'] .winter-snow::after { animation-duration: 29s; }
+}

@@ -427,7 +427,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <div className="app-bg" aria-hidden="true" />
+      <div className="app-bg" aria-hidden="true"><div className="winter-snow" /></div>
       <aside className="rail">
         <div className="rail-brand">
           <NyxMark size={38} />

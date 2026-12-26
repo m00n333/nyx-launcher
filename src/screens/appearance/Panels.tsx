@@ -84,31 +84,26 @@ export function BasePanel({ a, update }: PanelProps) {
                 role="radio"
                 aria-checked={selected}
                 className={`skin-card${selected ? ' selected' : ''}`}
-                onClick={() => update({ skin: s.id, bgColor: null, panelColor: null, textColor: null })}
+                onClick={() => !selected && update({ skin: s.id, bgColor: null, panelColor: null, textColor: null })}
               >
                 <span className="skin-preview" style={{ background: s.preview }}>
-                  <span className="skin-preview-panel" style={{ background: s.panel }} />
-                  <span className="skin-preview-text" style={{ background: s.text }} />
-                  <span className="skin-preview-accent" style={{ background: a.accent }} />
-                  {selected && (
-                    <span className="skin-check">
-                      <IconCheck size={14} />
-                    </span>
-                  )}
+                  <span className="skin-window" style={{ background: s.panel, color: s.text }}>
+                    <span className="skin-rail" style={{ background: s.bg }} />
+                    <span className="skin-action" style={{ background: a.accent }} />
+                  </span>
                 </span>
-                <span className="skin-card-name">{t(s.label)}</span>
+                <span className="skin-card-name">{t(s.label)}{selected && <IconCheck size={14} />}</span>
               </button>
             )
           })}
         </div>
-        <p className="appearance-note">{t('«Бумага» — светлый стандарт с чернильной навигацией, «Терракота» — тёплый светлый вариант. «Графит», «Полночная синяя», «Киберпанк» и «Аврора» — тёмные темы. Выбор темы сбрасывает свои цвета.')}</p>
+        {hasCustomColors && <p className="appearance-note">{t('Смена темы сбросит свои цвета')}</p>}
       </div>
 
       <div className="appearance-block">
         <div className="block-head">
           <div>
             <div className="appearance-label">{t('Свои цвета')}</div>
-            <p className="appearance-note">{t('Переопределяют палитру выбранной темы. «С темы» возвращает цвет из пресета.')}</p>
           </div>
           <button
             type="button"
@@ -178,9 +173,6 @@ export function BasePanel({ a, update }: PanelProps) {
             </span>
           </label>
         </div>
-        <p className="appearance-note">
-          {t('Основная кнопка, фокус и небольшие маркеры. Остальные состояния остаются нейтральными.')}
-        </p>
       </div>
 
       {warnings.length > 0 && <p className="appearance-contrast-hint">{warnings.join(' ')}</p>}

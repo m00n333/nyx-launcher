@@ -1,4 +1,9 @@
 export const dict: Record<string, string> = {
+  "Зимний стиль": "Winterstil",
+  "Снег и лунная панорама": "Schnee und Mondlicht",
+  "Предпросмотр": "Vorschau",
+  "Изменения сохраняются автоматически": "Änderungen werden automatisch gespeichert",
+  "Смена темы сбросит свои цвета": "Ein Themenwechsel setzt eigene Farben zurück",
   "Вид каталога": "Katalogansicht",
   "Плитка": "Kacheln",
   "Кнопки": "Tasten",
