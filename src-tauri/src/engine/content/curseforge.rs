@@ -9,7 +9,27 @@ use tauri::AppHandle;
 pub(crate) const CF_MIRROR: &str = "https://api.curse.tools";
 
 pub(crate) async fn cf_get(path: &str, q: &[(String, String)]) -> Result<Value, String> {
-    cf_get_from(CF_MIRROR, path, q).await
+    let mut response = cf_get_from(CF_MIRROR, path, q).await?;
+    if let Some(items) = response["data"].as_array_mut() {
+        for item in items {
+            prefer_available_icon(item);
+        }
+    } else if let Some(item) = response.get_mut("data") {
+        prefer_available_icon(item);
+    }
+    Ok(response)
+}
+
+// Some WebP logos have an empty string instead of a thumbnail URL.
+fn prefer_available_icon(project: &mut Value) {
+    if let Some(logo) = project.get_mut("logo").filter(|v| v.is_object()) {
+        if logo["thumbnailUrl"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            logo["thumbnailUrl"] = logo["url"].clone();
+        }
+    }
 }
 
 async fn cf_get_from(base: &str, path: &str, q: &[(String, String)]) -> Result<Value, String> {
@@ -663,9 +683,22 @@ pub(crate) async fn cf_install_file(
     let dest = safe_child(&profile_dir(profile).join(content_dir(kind)), &fname)?;
     let sha1 = cf_sha1(file);
     let fresh = !dest.exists();
-    let dl = cf_download(file, &fname, &dest)
-        .await
-        .map_err(|e| format!("Не скачался файл с CurseForge: {}", e))?;
+    let path = format!("v1/mods/{mod_id}");
+    let (dl, meta) = futures::try_join!(
+        async {
+            cf_download(file, &fname, &dest)
+                .await
+                .map_err(|e| format!("Не скачался файл с CurseForge: {}", e))
+        },
+        async {
+            Ok::<_, String>(
+                tokio::time::timeout(std::time::Duration::from_secs(6), cf_get(&path, &[]))
+                    .await
+                    .ok()
+                    .and_then(Result::ok),
+            )
+        }
+    )?;
     if kind == "mod" {
         if let Some(pin) = loader_pin(profile) {
             if let Some(range) = file_loader_shortfall(&dest, &fname, &pin) {
@@ -677,8 +710,8 @@ pub(crate) async fn cf_install_file(
             }
         }
     }
-    let (title, icon, summary) = match cf_get(&format!("v1/mods/{}", mod_id), &[]).await {
-        Ok(j) => (
+    let (title, icon, summary) = match meta {
+        Some(j) => (
             j["data"]["name"].as_str().unwrap_or("").to_string(),
             j["data"]["logo"]["thumbnailUrl"]
                 .as_str()
@@ -686,7 +719,7 @@ pub(crate) async fn cf_install_file(
                 .to_string(),
             j["data"]["summary"].as_str().unwrap_or("").to_string(),
         ),
-        Err(_) => (String::new(), String::new(), String::new()),
+        None => (String::new(), String::new(), String::new()),
     };
     manifest_upsert(
         profile,

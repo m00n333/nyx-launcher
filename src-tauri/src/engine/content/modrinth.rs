@@ -563,7 +563,24 @@ async fn install_project_version_cancellable(
     let mut demanded: Option<String> = None;
     let mut clashing: Option<String> = None;
     for _ in 0..=LOADER_STEP_BACK {
-        let placed = place_version(profile, kind, &candidate, cancel).await?;
+        let (placed, meta) =
+            futures::try_join!(place_version(profile, kind, &candidate, cancel), async {
+                let fallback = || {
+                    (
+                        project.to_owned(),
+                        project.to_owned(),
+                        String::new(),
+                        String::new(),
+                    )
+                };
+                let meta = tokio::time::timeout(
+                    std::time::Duration::from_secs(6),
+                    fetch_project_meta(project),
+                )
+                .await
+                .unwrap_or_else(|_| fallback());
+                Ok::<_, String>(meta)
+            })?;
         let shortfall = pin
             .as_ref()
             .and_then(|p| file_loader_shortfall(&placed.dest, &placed.name, p));
@@ -573,7 +590,7 @@ async fn install_project_version_cancellable(
             vec![]
         };
         if shortfall.is_none() && clashes.is_empty() {
-            record_version(profile, kind, project, &candidate, &placed.name).await;
+            record_version(profile, kind, meta, &candidate, &placed.name);
             return Ok(placed.name);
         }
         if placed.fresh {
@@ -763,7 +780,7 @@ async fn place_version(
     })
 }
 
-async fn record_version(profile: &str, kind: &str, project: &str, version: &Value, fname: &str) {
+fn record_version(profile: &str, kind: &str, meta: MetaTriple, version: &Value, fname: &str) {
     let Some(file) = version["files"].as_array().and_then(|fs| {
         fs.iter()
             .find(|f| f["primary"] == true)
@@ -771,7 +788,7 @@ async fn record_version(profile: &str, kind: &str, project: &str, version: &Valu
     }) else {
         return;
     };
-    let (pid, title, icon, summary) = fetch_project_meta(project).await;
+    let (pid, title, icon, summary) = meta;
     manifest_upsert(
         profile,
         ContentEntry {

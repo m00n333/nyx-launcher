@@ -17,7 +17,11 @@ fn catalog() -> &'static [Project] {
 
 impl Project {
     fn info(&self) -> Value {
-        json!({"id":self.1,"classId":self.0,"name":self.2,"slug":self.3,"downloadCount":self.4,
+        static ICONS: OnceLock<std::collections::HashMap<u64, String>> = OnceLock::new();
+        let icons = ICONS.get_or_init(|| {
+            serde_json::from_str(include_str!("cf_icons.json")).unwrap_or_default()
+        });
+        json!({"logo":{"thumbnailUrl":icons.get(&self.1)},"id":self.1,"classId":self.0,"name":self.2,"slug":self.3,"downloadCount":self.4,
             "summary":"Резервный каталог CurseForge · доступны не все проекты и версии"})
     }
 }
@@ -94,6 +98,15 @@ pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn every_offline_project_has_an_icon() {
+        for p in catalog() {
+            assert!(p.info()["logo"]["thumbnailUrl"]
+                .as_str()
+                .unwrap()
+                .starts_with("https://media.forgecdn.net/avatars/"));
+        }
+    }
     #[test]
     fn fallback_respects_game_loader_and_page() {
         let mut q = vec![

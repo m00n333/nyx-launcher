@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { invoke, mrSearch, type MrVersion, type MrSearchResult } from '../api'
 import { t } from '../i18n'
 
@@ -48,4 +48,46 @@ export async function cfFiles(project: string, gameVersion = ''): Promise<MrVers
     version_type: ['', 'release', 'beta', 'alpha'][f.release] ?? '', date_published: f.date,
     game_versions: f.game_versions, loaders: f.loaders.map(l => l.toLowerCase()), files: [], dependencies: [],
   }))
+}
+
+
+// The list and details may need the same image at the same time.
+const pendingIcons = new Map<string, Promise<string | null>>()
+
+export function CatalogIcon({ url, children }: { url?: string | null; children: ReactNode }) {
+  const anchor = useRef<HTMLImageElement>(null)
+  const [loaded, setLoaded] = useState<{ url: string; src: string }>()
+  const src = loaded?.url === url ? loaded?.src : undefined
+  useEffect(() => {
+    const node = anchor.current?.parentElement
+    if (!url || !node) return
+    let active = true
+    const start = () => {
+      if (!active) return
+      let request = pendingIcons.get(url)
+      if (!request) {
+        request = invoke<string | null>('catalog_icon', { url })
+          .catch(() => null).finally(() => pendingIcons.delete(url))
+        pendingIcons.set(url, request)
+      }
+      void request.then(data => {
+        if (active) setLoaded({ url, src: data || url })
+      })
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect()
+        start()
+      }
+    }, { rootMargin: '160px' })
+    observer.observe(node)
+    return () => { active = false; observer.disconnect() }
+  }, [url])
+  if (!url) return children
+  return <>
+    {!src && children}
+    <img ref={anchor} src={src || undefined} alt="" decoding="async"
+      style={!src ? { display: 'none' } : undefined}
+      onError={() => { if (src) setLoaded({ url, src: src === url ? '' : url }) }} />
+  </>
 }

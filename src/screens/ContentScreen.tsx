@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
+import { CatalogIcon, CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
 import type { AppCtx } from '../App'
 import { supportedContentKinds } from '../contentKinds'
 import {
@@ -257,7 +257,7 @@ export function ContentScreen({
             return (
               <div className={`list-item ${f.enabled ? '' : 'disabled'}`} key={f.name}>
                 <div className="list-icon">
-                  {f.icon_url ? <img src={f.icon_url} alt="" /> : <span>{t(kindLabel[kind])[0]}</span>}
+                  <CatalogIcon key={f.icon_url} url={f.icon_url}><span>{t(kindLabel[kind])[0]}</span></CatalogIcon>
                 </div>
                 <div className="list-main">
                   <div className="list-title">
@@ -467,7 +467,7 @@ function ContentBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kind
                 className={`mr-hit${selected?.project_id === h.project_id ? ' active' : ''}`}
                 onClick={() => void openProject(h)}
               >
-                <div className="list-icon">{h.icon_url ? <img src={h.icon_url} alt="" /> : <span>{t(kindLabel[kind])[0]}</span>}</div>
+                <div className="list-icon"><CatalogIcon key={h.icon_url} url={h.icon_url}><span>{t(kindLabel[kind])[0]}</span></CatalogIcon></div>
                 <div className="list-main">
                   <div className="list-title">{h.title}</div>
                   <div className="list-sub">{h.description}</div>
@@ -483,7 +483,7 @@ function ContentBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kind
           ) : (
             <>
               <div className="detail-lead">
-                <div className="list-icon big">{selected.icon_url ? <img src={selected.icon_url} alt="" /> : <span>{t(kindLabel[kind])[0]}</span>}</div>
+                <div className="list-icon big"><CatalogIcon key={selected.icon_url} url={selected.icon_url}><span>{t(kindLabel[kind])[0]}</span></CatalogIcon></div>
                 <div className="detail-lead-text">
                   <h3>{selected.title}</h3>
                   <div className="list-sub">{selected.description}</div>

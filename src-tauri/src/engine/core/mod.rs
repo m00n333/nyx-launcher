@@ -1,5 +1,7 @@
 // List of core modules: disk and paths, network and mirrors, unpacking, path checks, self-update, self-heal. Does nothing by itself.
 mod archive;
+mod catalog_icon;
+pub(crate) use catalog_icon::load_catalog_icon;
 mod crash;
 mod dedup;
 mod dialogs;

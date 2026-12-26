@@ -36,6 +36,7 @@ permissions = [
   "allow-cf-versions",
   "allow-cf-add",
   "allow-cf-add-pack",
+  "allow-catalog-icon",
   "allow-list-content",
   "allow-list-loader-versions",
   "allow-list-versions-typed",

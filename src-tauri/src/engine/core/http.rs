@@ -278,7 +278,7 @@ pub(crate) async fn read_capped(
 /// держало все запросы к API до read_timeout — минуту: HTTP/2 гонит их по одному
 /// сокету, и каталог «не отвечал», хотя сервер отвечает за 0,3 с (10.10.2026).
 /// PING раз в 15 с и TCP keepalive находят мёртвый сокет за секунды.
-fn base_builder(native_roots: bool) -> reqwest::ClientBuilder {
+pub(super) fn base_builder(native_roots: bool) -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .user_agent(UA)
         .redirect(redirect_policy())
@@ -302,6 +302,7 @@ fn build_client(native_roots: bool, http1: bool) -> Result<reqwest::Client, reqw
     builder
         .read_timeout(Duration::from_secs(60))
         .pool_idle_timeout(Duration::from_secs(90))
+        .http2_adaptive_window(true)
         .http2_keep_alive_interval(Duration::from_secs(15))
         .http2_keep_alive_timeout(Duration::from_secs(6))
         .http2_keep_alive_while_idle(true)
@@ -672,10 +673,16 @@ where
     let parse = &parse;
     let mut last = String::new();
     for target in super::mirror::routes(url).await {
+        let mut first = true;
         let attempt = retrying(&target, || {
             let target = target.clone();
+            let pool = if std::mem::take(&mut first) {
+                client()
+            } else {
+                range_client()
+            };
             async move {
-                let req = client().get(&target).timeout(JSON_TIMEOUT);
+                let req = pool.get(&target).timeout(JSON_TIMEOUT);
                 match req.send().await {
                     Ok(r) => parse(target, r).await,
                     Err(e) => Err(Attempt::Retry(format!("{} — {}", net_err(&e), target))),
@@ -1211,9 +1218,9 @@ fn game_cdn(url: &str) -> bool {
     })
 }
 
-// A modpack already downloads many files concurrently. Only one can fan out;
+// A modpack already downloads many files concurrently. Only two can fan out;
 // other downloads keep their normal single stream without waiting for a slot.
-static CATALOG_RANGES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+static CATALOG_RANGES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 const CATALOG_MIN_BYTES: u64 = 512 * 1024;
 
 async fn fetch_via(
@@ -1244,7 +1251,17 @@ async fn fetch_via(
         && size.is_some_and(|n| (CATALOG_MIN_BYTES..=4_294_967_296).contains(&n))
     {
         if let (Some(hash), Some(total), Ok(_permit)) = (sum, size, CATALOG_RANGES.try_acquire()) {
-            match fetch_segmented(url, dest, hash, total, cancel, on.unwrap_or(&|_, _| {})).await {
+            match fetch_segmented(
+                url,
+                dest,
+                hash,
+                total,
+                cancel,
+                on.unwrap_or(&|_, _| {}),
+                Some((&part, &mut resume_from)),
+            )
+            .await
+            {
                 Ok(Segmented::Done) => return Ok(()),
                 Err(e) if e == CANCELLED || cancelled(cancel) || is_throttled(&e) => return Err(e),
                 _ => {} // No ranges, stale metadata or an interrupted span: use a single stream.
@@ -1328,7 +1345,8 @@ async fn fetch_via(
                         last = e;
                         if checked
                             && resume_from >= previous + 8192
-                            && continuations < 16
+                            && continuations < 128
+                            && !is_stall(&last)
                             && !is_throttled(&last)
                             && !cancelled(cancel)
                         {
@@ -1547,7 +1565,12 @@ async fn fetch_once(
     if resume_from > 0 {
         req = req.header("Range", format!("bytes={}-", resume_from));
     }
-    let resp = match or_pause(tokio::time::timeout(header_limit(), req.send()), cancel).await? {
+    let wait = if catalog_cdn(url) || game_cdn(url) {
+        stall_limit() + Duration::from_secs(2)
+    } else {
+        header_limit()
+    };
+    let resp = match or_pause(tokio::time::timeout(wait, req.send()), cancel).await? {
         Ok(sent) => sent.map_err(|e| format!("{}: {}", url, net_err(&e)))?,
         Err(_) => return Err(stalled(url)),
     };
@@ -1577,7 +1600,9 @@ async fn fetch_once(
     // idle; a large one takes its place before the file is opened.
     let limited = diskgate::limited().await;
     let mut early = Vec::new();
-    if diskgate::buffers_body(limited, resp_len, resumed) {
+    if diskgate::buffers_body(limited, resp_len, resumed)
+        && !(hasher.is_some() && resp_len.is_some_and(|n| n >= 8192))
+    {
         let mut drip = Drip::new();
         loop {
             let next =
@@ -1595,21 +1620,9 @@ async fn fetch_once(
     }
     let _writing = or_pause(diskgate::write_permit(), cancel).await?;
     let mut file = if resumed {
-        // Хеш считается по ходу закачки, поэтому уже лежащий кусок нужно
-        // прогнать через него заново — это чтение с диска против повторной
-        // закачки двух гигабайт по сети.
-        if let Some(h) = hasher.as_mut() {
-            let mut fh =
-                std::fs::File::open(part).map_err(|e| format!("{}: {}", part.display(), e))?;
-            let mut buf = vec![0u8; 1 << 20];
-            loop {
-                let n = std::io::Read::read(&mut fh, &mut buf).map_err(|e| e.to_string())?;
-                if n == 0 {
-                    break;
-                }
-                h.update(&buf[..n]);
-            }
-        }
+        // Re-reading the prefix after every cut makes repeated resumes quadratic.
+        // Verify the full file once, after the final byte, off the async thread.
+        hasher = None;
         written = resume_from;
         std::fs::OpenOptions::new()
             .append(true)
@@ -1654,6 +1667,20 @@ async fn fetch_once(
     // fileSize при верном sha1 (Better MC: Structory 1286460 против реальных
     // 1286462), и такой файл не скачивался никогда — сотни отказов в неделю.
     // Размер решает сам только там, где проверить хеш нечем.
+    if resumed {
+        if let Some(s) = sum.filter(|s| s.is_usable()) {
+            let owned = OwnedSum::of(s);
+            let path = part.to_owned();
+            return if tokio::task::spawn_blocking(move || hash_matches(&path, &owned.sum()))
+                .await
+                .unwrap_or(false)
+            {
+                Ok(())
+            } else {
+                Err(format!("{}: {}", url, SUM_MISMATCH))
+            };
+        }
+    }
     if let (Some(h), Some(s)) = (hasher, sum) {
         let got = h.hex();
         if !s.matches(&got) {
@@ -1835,7 +1862,7 @@ pub(crate) async fn download_checked_progress(
     if let (Some(s), Some(total)) = (usable, size) {
         let single_route = super::mirror::routes(url).await.len() == 1;
         if total >= SEGMENTED_MIN_BYTES && single_route && !catalog_cdn(url) {
-            match fetch_segmented(url, dest, s, total, cancel, on).await {
+            match fetch_segmented(url, dest, s, total, cancel, on, None).await {
                 Ok(Segmented::Done) => return Ok(()),
                 Ok(Segmented::Unsupported) => {}
                 Err(e) if e == CANCELLED || cancelled(cancel) => return Err(e),
@@ -1920,6 +1947,7 @@ async fn fetch_segmented(
     size: u64,
     cancel: Option<&Halt>,
     on: &Progress<'_>,
+    fallback: Option<(&Path, &mut u64)>,
 ) -> Result<Segmented, String> {
     if let Some(p) = dest.parent() {
         std::fs::create_dir_all(p).map_err(|e| format!("{}: {}", p.display(), e))?;
@@ -1930,15 +1958,55 @@ async fn fetch_segmented(
         .and_then(|f| f.set_len(size))
         .map_err(|e| format!("{}: {}", part.display(), e))?;
     let got = std::sync::atomic::AtomicU64::new(0);
-    let span = size.div_ceil(SEGMENTS);
-    let spans = (0..SEGMENTS)
-        .map(|i| (i * span, ((i + 1) * span).min(size)))
-        .filter(|(a, b)| a < b)
-        .map(|(a, b)| fetch_span(url, &part, a, b, cancel, &got, size, on));
-    match futures::future::try_join_all(spans).await {
-        Ok(_) => {}
-        Err(SpanErr::Unsupported) => return Ok(Segmented::Unsupported),
-        Err(SpanErr::Failed(e)) => return Err(e),
+    let count = if size >= 4 * 1024 * 1024 && fallback.is_some() {
+        6
+    } else {
+        SEGMENTS
+    };
+    let span = size.div_ceil(count);
+    let offsets: Vec<_> = (0..count)
+        .map(|i| std::sync::atomic::AtomicU64::new(i * span))
+        .collect();
+    let spans = offsets.iter().enumerate().map(|(i, offset)| {
+        let start = i as u64 * span;
+        fetch_span(
+            url,
+            &part,
+            start,
+            (start + span).min(size),
+            cancel,
+            &got,
+            size,
+            on,
+            offset,
+        )
+    });
+    if let Err(err) = futures::future::try_join_all(spans).await {
+        if let SpanErr::Failed(e) = &err {
+            if e == CANCELLED || is_throttled(e) {
+                return Err(e.clone());
+            }
+        }
+        // A preallocated file may contain holes. Only the contiguous prefix
+        // can be reused by a regular GET, which still verifies the entire hash.
+        if let Some((target, resume)) = fallback {
+            let prefix = contiguous_prefix(&offsets, span, size);
+            if prefix > 0
+                && prefix < size
+                && std::fs::OpenOptions::new()
+                    .write(true)
+                    .open(&part)
+                    .and_then(|f| f.set_len(prefix))
+                    .and_then(|_| std::fs::rename(&part, target))
+                    .is_ok()
+            {
+                *resume = prefix;
+            }
+        }
+        return match err {
+            SpanErr::Unsupported => Ok(Segmented::Unsupported),
+            SpanErr::Failed(e) => Err(e),
+        };
     }
     let owned = OwnedSum::of(sum);
     let path = part.clone();
@@ -1950,6 +2018,16 @@ async fn fetch_segmented(
     }
     publish(&part, dest, Some(sum), Some(size))?;
     Ok(Segmented::Done)
+}
+
+fn contiguous_prefix(offsets: &[std::sync::atomic::AtomicU64], span: u64, total: u64) -> u64 {
+    for (i, offset) in offsets.iter().enumerate() {
+        let written = offset.load(Ordering::Relaxed);
+        if written < ((i as u64 + 1) * span).min(total) {
+            return written;
+        }
+    }
+    total
 }
 
 /// One byte range `[start, end)` written in place; a cut connection resumes
@@ -1964,6 +2042,7 @@ async fn fetch_span(
     got: &std::sync::atomic::AtomicU64,
     total: u64,
     on: &Progress<'_>,
+    offset: &std::sync::atomic::AtomicU64,
 ) -> Result<(), SpanErr> {
     use std::io::{Seek, SeekFrom};
     let io = |e: std::io::Error| SpanErr::Failed(format!("{}: {}", part.display(), e));
@@ -1979,9 +2058,14 @@ async fn fetch_span(
             .header("Range", format!("bytes={}-{}", at, end - 1));
         let mut paused = false;
         let wait = if cdn { stall_limit() } else { header_limit() };
-        let response = tokio::time::timeout(wait, or_pause(req.send(), cancel))
-            .await
-            .map_err(|_| SpanErr::Failed(stalled(url)))?;
+        let response = match tokio::time::timeout(wait, or_pause(req.send(), cancel)).await {
+            Ok(response) => response,
+            Err(_) if attempt < TRIES && cdn => {
+                attempt += 1;
+                continue;
+            }
+            Err(_) => return Err(SpanErr::Failed(stalled(url))),
+        };
         match response {
             Err(e) if e == PAUSED => paused = true,
             Err(e) => return Err(SpanErr::Failed(e)),
@@ -2022,6 +2106,7 @@ async fn fetch_span(
                             file.write_all(&chunk[..take]).map_err(io)?;
                             count_downloaded(take);
                             at += take as u64;
+                            offset.store(at, Ordering::Relaxed);
                             let now = got.fetch_add(take as u64, Ordering::Relaxed) + take as u64;
                             on(now, Some(total));
                             if at < end && drip.starved(take) {
@@ -2051,10 +2136,7 @@ async fn fetch_span(
         }
         // A CDN may reject just Range requests. Drop the other spans promptly
         // and try a regular GET rather than waiting for three stalled attempts.
-        if !paused
-            && cdn
-            && (is_stall(&last) || last.contains("403 Forbidden") || last.contains("404 Not Found"))
-        {
+        if !paused && cdn && is_stale_cdn_miss(&last) {
             return Err(SpanErr::Unsupported);
         }
         if paused {
@@ -2067,13 +2149,18 @@ async fn fetch_span(
             return Err(SpanErr::Failed(CANCELLED.into()));
         }
         // A server may repeatedly cut a response while still honoring Range.
-        if at - previous >= 8192 && continuations < 64 && !is_throttled(&last) {
+        if at - previous >= 8192 && continuations < 256 && !is_throttled(&last) && !is_stall(&last)
+        {
             continuations += 1;
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            or_cancel(tokio::time::sleep(Duration::from_millis(40)), cancel)
+                .await
+                .map_err(SpanErr::Failed)?;
             continue;
         }
         if attempt < TRIES {
-            tokio::time::sleep(retry_pause(attempt, &last)).await;
+            or_cancel(tokio::time::sleep(retry_pause(attempt, &last)), cancel)
+                .await
+                .map_err(SpanErr::Failed)?;
         }
         attempt += 1;
     }
@@ -2156,11 +2243,17 @@ async fn download_resumable_sum(
         if cancel.cancelled() {
             return Err(CANCELLED.into());
         }
-        stalled = if len(&part) > have { 0 } else { stalled + 1 };
+        let advanced = len(&part) > have;
+        stalled = if advanced { 0 } else { stalled + 1 };
         if stalled >= TRIES {
             return Err(err);
         }
-        tokio::time::sleep(retry_pause(stalled.max(1), &err)).await;
+        let delay = if advanced && !is_throttled(&err) {
+            Duration::from_millis(50)
+        } else {
+            retry_pause(stalled.max(1), &err)
+        };
+        or_cancel(tokio::time::sleep(delay), Some(cancel)).await?;
     }
     let owned = OwnedSum::of(sum);
     let path = part.clone();
@@ -2188,7 +2281,7 @@ async fn resume_once(
     cancel: &Halt,
     on: &Progress<'_>,
 ) -> Result<(), String> {
-    let mut req = if catalog_cdn(url) && have > 0 {
+    let mut req = if (catalog_cdn(url) || game_cdn(url)) && have > 0 {
         range_client()
     } else {
         client()
@@ -3290,6 +3383,15 @@ PK",
     /// вход (как сервер отвечает на Range) -> вердикт. Архив сборки идёт в
     /// несколько соединений; без поддержки диапазонов — откат на один поток,
     /// оборванные куски докачиваются со своего места, итог сверяется по хешу.
+    #[test]
+    fn never_resume_over_a_hole() {
+        use std::sync::atomic::AtomicU64;
+        let offsets = [100, 142, 300, 350].map(AtomicU64::new);
+        assert_eq!(contiguous_prefix(&offsets, 100, 390), 142);
+        offsets[1].store(200, Ordering::Relaxed);
+        assert_eq!(contiguous_prefix(&offsets, 100, 390), 350);
+    }
+
     #[tokio::test]
     async fn a_big_archive_downloads_in_ranges_or_falls_back() {
         let body: Vec<u8> = (0..1_000_003u32).map(|i| (i % 251) as u8).collect();
@@ -3328,6 +3430,7 @@ PK",
                 body.len() as u64,
                 None,
                 &noop,
+                None,
             )
             .await
             .unwrap_or_else(|e| panic!("{}: {}", why, e));
@@ -3365,6 +3468,7 @@ PK",
             body.len() as u64,
             None,
             &noop,
+            None,
         )
         .await;
         assert!(
@@ -3519,9 +3623,17 @@ PK",
             let size = body.len() as u64;
             let r = tokio::time::timeout(Duration::from_secs(10), async {
                 if ranged {
-                    fetch_segmented(&url, &dest, Sum::Sha1(&sha1), size, Some(&halt), &noop)
-                        .await
-                        .map(|_| ())
+                    fetch_segmented(
+                        &url,
+                        &dest,
+                        Sum::Sha1(&sha1),
+                        size,
+                        Some(&halt),
+                        &noop,
+                        None,
+                    )
+                    .await
+                    .map(|_| ())
                 } else {
                     download_checked_progress(
                         &url,

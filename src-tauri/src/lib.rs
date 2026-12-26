@@ -510,6 +510,7 @@ pub fn run() {
             commands::content::cf_versions,
             commands::content::cf_add,
             commands::content::cf_add_pack,
+            commands::content::catalog_icon,
             commands::content::list_content,
             commands::content::list_loader_versions,
             commands::content::list_versions_typed,

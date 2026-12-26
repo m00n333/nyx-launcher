@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
+import { CatalogIcon, CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
 import type { AppCtx } from '../App'
 import {
   errorText,
@@ -193,7 +193,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
             ) : (
               hits.map((h) => (
                 <button key={h.project_id} className={`mr-hit${selected?.project_id === h.project_id ? ' active' : ''}`} onClick={() => void openPack(h)}>
-                  <div className="list-icon">{h.icon_url ? <img src={h.icon_url} alt="" /> : <IconModpacks size={18} />}</div>
+                  <div className="list-icon"><CatalogIcon key={h.icon_url} url={h.icon_url}><IconModpacks size={18} /></CatalogIcon></div>
                   <div className="list-main">
                     <div className="list-title">{h.title}</div>
                     <div className="list-sub">{h.description}</div>
@@ -209,7 +209,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
             ) : (
               <>
                 <div className="detail-lead">
-                  <div className="list-icon big">{selected.icon_url ? <img src={selected.icon_url} alt="" /> : <IconModpacks size={18} />}</div>
+                  <div className="list-icon big"><CatalogIcon key={selected.icon_url} url={selected.icon_url}><IconModpacks size={18} /></CatalogIcon></div>
                   <div className="detail-lead-text">
                     <h3>{selected.title}</h3>
                     <div className="list-sub">{selected.description}</div>

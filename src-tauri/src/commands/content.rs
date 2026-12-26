@@ -2,6 +2,11 @@
 // Network goes through engine (Modrinth and CurseForge). Disk: only the profile folder and the launcher data folder.
 use crate::engine;
 
+#[tauri::command]
+pub async fn catalog_icon(url: String) -> Option<String> {
+    engine::load_catalog_icon(&url).await
+}
+
 /// `allow_mismatch` is set only after the user confirmed installing content that
 /// targets other game versions.
 #[tauri::command]
