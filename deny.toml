@@ -1,6 +1,6 @@
 # cargo-deny: checks that Rust dependency licenses stay compatible with GPL-3.0-only.
-# Run: cargo deny --manifest-path src-tauri/Cargo.toml --config deny.toml check licenses
-# The allow list mirrors the audit written down in THIRD-PARTY.md (610 packages).
+# Run: cargo deny --manifest-path src-tauri/Cargo.toml --config deny.toml check licenses sources
+# The allow list mirrors the audit written down in THIRD-PARTY.md.
 
 [graph]
 targets = [
@@ -49,9 +49,11 @@ ignore = true
 multiple-versions = "warn"
 wildcards = "deny"
 
-# Dependencies come from crates.io only: a git URL or a private registry in an
-# open project swaps the source out from under the audit.
+# Only the Tauri single-instance fix for RUSTSEC-2026-0724 may use Git.
+# scripts/check-release.py checks the exact package and commit in Cargo.lock.
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+required-git-spec = "rev"
+allow-git = ["https://github.com/tauri-apps/plugins-workspace"]
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]

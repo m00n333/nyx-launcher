@@ -70,29 +70,31 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 Списки отражают граф зависимостей, разрешённый на текущей сборочной машине;
 платформенные пакеты для других целей могут отличаться.
 
-### Rust (crates.io)
+### Rust (crates.io, GitHub)
+
+Для `tauri-plugin-single-instance` закреплена ревизия [tauri-apps/plugins-workspace@f88a7fda](https://github.com/tauri-apps/plugins-workspace/tree/f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58/plugins/single-instance) с поддержкой zbus 6.
 
 | License | Packages |
 | --- | --- |
-| `MIT OR Apache-2.0` | 270 |
-| `MIT` | 132 |
-| `Apache-2.0 OR MIT` | 59 |
-| `Zlib OR Apache-2.0 OR MIT` | 20 |
+| `MIT OR Apache-2.0` | 265 |
+| `MIT` | 130 |
+| `Apache-2.0 OR MIT` | 48 |
+| `Zlib OR Apache-2.0 OR MIT` | 22 |
+| `MIT/Apache-2.0` | 18 |
 | `Unicode-3.0` | 18 |
-| `MIT/Apache-2.0` | 17 |
 | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | 5 |
 | `MIT OR Apache-2.0 OR Zlib` | 5 |
 | `MPL-2.0` | 5 |
 | `Unlicense OR MIT` | 5 |
-| `Apache-2.0/MIT` | 4 |
 | `ISC` | 4 |
 | `Apache-2.0` | 3 |
 | `Apache-2.0 OR ISC OR MIT` | 3 |
+| `Apache-2.0/MIT` | 3 |
 | `BSD-3-Clause` | 3 |
-| `BSD-2-Clause OR Apache-2.0 OR MIT` | 2 |
 | `BSD-3-Clause OR Apache-2.0` | 2 |
 | `BSD-3-Clause OR MIT OR Apache-2.0` | 2 |
 | `CC0-1.0 OR MIT-0 OR Apache-2.0` | 2 |
+| `CDLA-Permissive-2.0` | 2 |
 | `MIT OR Apache-2.0 OR LGPL-2.1-or-later` | 2 |
 | `MIT OR Zlib OR Apache-2.0` | 2 |
 | `Unlicense/MIT` | 2 |
@@ -108,22 +110,19 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 | `Apache-2.0 WITH LLVM-exception` | 1 |
 | `BSD-3-Clause AND MIT` | 1 |
 | `BSD-3-Clause/MIT` | 1 |
-| `CDLA-Permissive-2.0` | 1 |
 
-**Total: 581**
+**Total: 564**
 
 <details>
 <summary>Полный список пакетов</summary>
 
-**MIT OR Apache-2.0** (270)
+**MIT OR Apache-2.0** (265)
 
 - `aead 0.5.2`
 - `aes 0.8.4`
 - `android_system_properties 0.1.7`
 - `anyhow 1.0.105`
-- `async-broadcast 0.7.2`
 - `async-compression 0.4.54`
-- `async-recursion 1.2.0`
 - `async-trait 0.1.92`
 - `base64 0.21.7`
 - `base64 0.22.1`
@@ -169,8 +168,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `dyn-clone 1.0.20`
 - `either 1.19.0`
 - `embed_plist 1.2.2`
-- `enumflags2 0.7.12`
-- `enumflags2_derive 0.7.12`
 - `erased-serde 0.4.12`
 - `errno 0.3.15`
 - `fdeflate 0.3.7`
@@ -194,7 +191,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `hashbrown 0.12.3`
 - `hashbrown 0.17.2`
 - `heck 0.5.0`
-- `hermit-abi 0.5.3`
 - `hex 0.4.3`
 - `hickory-net 0.26.4`
 - `hickory-proto 0.26.4`
@@ -235,14 +231,14 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `opaque-debug 0.3.1`
 - `openssl-probe 0.2.2`
 - `ordered-stream 0.2.0`
+- `osakit 0.3.1`
 - `parking_lot 0.12.5`
 - `parking_lot_core 0.9.12`
 - `percent-encoding 2.3.2`
-- `piper 0.2.5`
 - `pkg-config 0.3.34`
 - `png 0.18.1`
+- `pollster 1.0.3`
 - `powerfmt 0.2.1`
-- `ppv-lite86 0.2.21`
 - `prefix-trie 0.10.2`
 - `proc-macro-crate 3.5.0`
 - `proc-macro2 1.0.107`
@@ -251,11 +247,8 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `quinn-udp 0.5.16`
 - `quote 1.0.47`
 - `rand 0.10.5`
-- `rand 0.9.5`
-- `rand_chacha 0.9.0`
 - `rand_core 0.10.1`
 - `rand_core 0.6.4`
-- `rand_core 0.9.5`
 - `rand_pcg 0.10.3`
 - `regex 1.13.2`
 - `regex-automata 0.4.19`
@@ -265,6 +258,8 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `resolv-conf 0.7.6`
 - `rustc_version 0.4.1`
 - `rustls-pki-types 1.16.0`
+- `rustls-platform-verifier 0.7.1`
+- `rustls-platform-verifier-android 0.2.0`
 - `rustversion 1.0.23`
 - `scopeguard 1.2.0`
 - `security-framework 3.7.0`
@@ -303,6 +298,7 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `system-deps 7.0.8`
 - `system-deps 9.0.1`
 - `tao-macros 0.1.4`
+- `tar 0.4.47`
 - `tempfile 3.27.0`
 - `tendril 0.5.1`
 - `thiserror 1.0.69`
@@ -366,7 +362,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `windows-sys 0.101.0`
 - `windows-sys 0.45.0`
 - `windows-sys 0.52.0`
-- `windows-sys 0.59.0`
 - `windows-sys 0.61.2`
 - `windows-targets 0.42.2`
 - `windows-targets 0.52.6`
@@ -387,10 +382,10 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `windows_x86_64_gnullvm 0.52.6`
 - `windows_x86_64_msvc 0.42.2`
 - `windows_x86_64_msvc 0.52.6`
+- `xattr 1.7.0`
 
-**MIT** (132)
+**MIT** (130)
 
-- `ashpd 0.11.1`
 - `atk 0.19.0`
 - `atk-sys 0.19.0`
 - `auto-launch 0.5.0`
@@ -446,6 +441,7 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `libredox 0.1.25`
 - `memoffset 0.9.1`
 - `mime_guess 2.0.5`
+- `minisign-verify 0.3.2`
 - `mio 1.2.6`
 - `new_debug_unreachable 1.0.6`
 - `nix 0.32.0`
@@ -467,7 +463,7 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `redox_syscall 0.5.18`
 - `redox_users 0.4.6`
 - `redox_users 0.5.3`
-- `rfd 0.15.4`
+- `rfd 0.18.0`
 - `schannel 0.1.31`
 - `schemars 0.8.22`
 - `schemars_derive 0.8.22`
@@ -491,7 +487,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `tracing-core 0.1.37`
 - `try-lock 0.2.5`
 - `uds_windows 1.2.1`
-- `urlencoding 2.1.3`
 - `urlpattern 0.6.0`
 - `version-compare 0.2.2`
 - `vswhom 0.1.0`
@@ -513,33 +508,23 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `winreg 0.56.0`
 - `x11 2.21.0`
 - `x11-dl 2.21.0`
-- `zbus 5.19.0`
-- `zbus_macros 5.19.0`
-- `zbus_names 4.3.5`
+- `zbus 6.9.0`
+- `zbus_macros 6.9.0`
+- `zbus_utils 6.2.0`
 - `zcheapstr 1.4.0`
 - `zip 9.10.0`
 - `zmij 1.0.23`
-- `zvariant 5.15.1`
-- `zvariant_derive 5.15.1`
-- `zvariant_utils 4.2.0`
+- `zocket 0.2.2`
+- `zruntime 0.2.5`
 
-**Apache-2.0 OR MIT** (59)
+**Apache-2.0 OR MIT** (48)
 
 - `aes-gcm 0.10.3`
 - `async-channel 2.5.0`
-- `async-executor 1.14.1`
-- `async-fs 2.3.0`
-- `async-io 2.7.0`
-- `async-lock 3.5.0`
-- `async-net 2.0.0`
-- `async-process 2.6.0`
-- `async-signal 0.2.15`
-- `async-task 4.8.0`
 - `atomic-waker 1.1.2`
 - `autocfg 1.5.2`
 - `bit-set 0.11.1`
 - `bit-vec 0.10.2`
-- `blocking 1.7.0`
 - `cargo_toml 1.0.1`
 - `concurrent-queue 2.5.0`
 - `const-oid 0.10.3`
@@ -548,7 +533,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `event-listener 5.4.2`
 - `event-listener-strategy 0.5.4`
 - `fastrand 2.5.0`
-- `futures-lite 2.7.0`
 - `ghash 0.5.1`
 - `idna_adapter 1.2.2`
 - `indexmap 1.9.3`
@@ -561,7 +545,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `ntapi 0.4.3`
 - `parking 2.2.1`
 - `pin-project-lite 0.2.19`
-- `polling 3.12.0`
 - `polyval 0.6.2`
 - `portable-atomic 1.15.0`
 - `rustc-hash 2.1.5`
@@ -572,8 +555,8 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `tauri-macros 2.8.1`
 - `tauri-plugin 2.8.1`
 - `tauri-plugin-autostart 2.5.1`
-- `tauri-plugin-opener 2.7.3`
 - `tauri-plugin-single-instance 2.5.5`
+- `tauri-plugin-updater 2.14.1`
 - `tauri-runtime 2.13.1`
 - `tauri-runtime-wry 2.14.0`
 - `tauri-utils 2.11.1`
@@ -585,7 +568,7 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `zeroize 1.9.2`
 - `zeroize_derive 1.5.0`
 
-**Zlib OR Apache-2.0 OR MIT** (20)
+**Zlib OR Apache-2.0 OR MIT** (22)
 
 - `bytemuck 1.25.2`
 - `dispatch2 0.3.1`
@@ -600,13 +583,36 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `objc2-core-text 0.3.2`
 - `objc2-exception-helper 0.1.1`
 - `objc2-io-surface 0.3.2`
+- `objc2-osa-kit 0.3.2`
 - `objc2-quartz-core 0.3.2`
 - `objc2-security 0.3.2`
 - `objc2-service-management 0.3.2`
 - `objc2-ui-kit 0.3.2`
+- `objc2-uniform-type-identifiers 0.3.2`
 - `objc2-user-notifications 0.3.2`
 - `objc2-web-kit 0.3.2`
 - `tinyvec 1.13.3`
+
+**MIT/Apache-2.0** (18)
+
+- `array-const-fn-init 0.1.1`
+- `core_detect 1.0.0`
+- `downcast-rs 1.2.1`
+- `filetime 0.2.30`
+- `foreign-types 0.5.0`
+- `foreign-types-macros 0.2.4`
+- `foreign-types-shared 0.3.1`
+- `ident_case 1.0.1`
+- `jni 0.21.1`
+- `json-patch 5.0.0`
+- `quick-error 2.0.1`
+- `scoped-tls 1.0.1`
+- `serde_urlencoded 0.7.1`
+- `tagptr 0.2.0`
+- `version_check 0.9.5`
+- `winapi 0.3.9`
+- `winapi-i686-pc-windows-gnu 0.4.0`
+- `winapi-x86_64-pc-windows-gnu 0.4.0`
 
 **Unicode-3.0** (18)
 
@@ -628,26 +634,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `zerotrie 0.2.5`
 - `zerovec 0.11.9`
 - `zerovec-derive 0.11.7`
-
-**MIT/Apache-2.0** (17)
-
-- `array-const-fn-init 0.1.1`
-- `core_detect 1.0.0`
-- `downcast-rs 1.2.1`
-- `foreign-types 0.5.0`
-- `foreign-types-macros 0.2.4`
-- `foreign-types-shared 0.3.1`
-- `ident_case 1.0.1`
-- `jni 0.21.1`
-- `json-patch 5.0.0`
-- `quick-error 2.0.1`
-- `scoped-tls 1.0.1`
-- `serde_urlencoded 0.7.1`
-- `tagptr 0.2.0`
-- `version_check 0.9.5`
-- `winapi 0.3.9`
-- `winapi-i686-pc-windows-gnu 0.4.0`
-- `winapi-x86_64-pc-windows-gnu 0.4.0`
 
 **Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT** (5)
 
@@ -681,13 +667,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `memchr 2.8.4`
 - `winapi-util 0.1.11`
 
-**Apache-2.0/MIT** (4)
-
-- `cesu8 1.1.0`
-- `dbus 0.9.12`
-- `libdbus-sys 0.2.7`
-- `pollster 0.4.0`
-
 **ISC** (4)
 
 - `libloading 0.8.9`
@@ -707,16 +686,17 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 - `rustls 0.23.49`
 - `rustls-native-certs 0.8.5`
 
+**Apache-2.0/MIT** (3)
+
+- `cesu8 1.1.0`
+- `dbus 0.9.12`
+- `libdbus-sys 0.2.7`
+
 **BSD-3-Clause** (3)
 
 - `alloc-no-stdlib 3.0.0`
 - `alloc-stdlib 0.3.0`
 - `subtle 2.6.1`
-
-**BSD-2-Clause OR Apache-2.0 OR MIT** (2)
-
-- `zerocopy 0.8.66`
-- `zerocopy-derive 0.8.66`
 
 **BSD-3-Clause OR Apache-2.0** (2)
 
@@ -732,6 +712,11 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 
 - `constant_time_eq 0.6.2`
 - `dunce 1.0.5`
+
+**CDLA-Permissive-2.0** (2)
+
+- `webpki-root-certs 1.0.12`
+- `webpki-roots 1.0.12`
 
 **MIT OR Apache-2.0 OR LGPL-2.1-or-later** (2)
 
@@ -796,10 +781,6 @@ OFL 1.1 совместима с GPL: шрифты — самостоятельн
 **BSD-3-Clause/MIT** (1)
 
 - `brotli-decompressor 6.4.2`
-
-**CDLA-Permissive-2.0** (1)
-
-- `webpki-roots 1.0.12`
 
 </details>
 

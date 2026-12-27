@@ -14,6 +14,20 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def check_sources(packages):
+    # Tauri #3759 moves the single-instance plugin to the patched zbus 6.
+    revision = "f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58"
+    plugin = f"git+https://github.com/tauri-apps/plugins-workspace?rev={revision}#{revision}"
+    for package in packages:
+        source = package.get("source")
+        if source == "registry+https://github.com/rust-lang/crates.io-index":
+            continue
+        name = package["name"]
+        require((name == "nyx-launcher" and source is None)
+                or (name == "tauri-plugin-single-instance" and source == plugin),
+                f"Unexpected Rust dependency source for {name}")
+
+
 def release_version():
     config = json.loads(Path("src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
     version = config["version"]
@@ -21,6 +35,7 @@ def release_version():
     package = json.loads(Path("package.json").read_text(encoding="utf-8"))
     cargo = tomllib.loads(Path("src-tauri/Cargo.toml").read_text(encoding="utf-8"))["package"]
     lock = tomllib.loads(Path("src-tauri/Cargo.lock").read_text(encoding="utf-8"))
+    check_sources(lock["package"])
     for source in (package, cargo):
         require(source["name"] == "nyx-launcher" and source["version"] == version,
                 f"Expected nyx-launcher {version} in package.json and Cargo.toml")

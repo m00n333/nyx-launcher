@@ -183,7 +183,7 @@ pub(crate) fn open_with_host_opener(target: &str) -> Result<(), String> {
 
 #[cfg(not(any(windows, target_os = "linux")))]
 fn open_resolved(url: &url::Url) -> Result<(), String> {
-    tauri_plugin_opener::open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
+    open::that_detached(url.as_str()).map_err(|e| e.to_string())
 }
 
 #[cfg(windows)]

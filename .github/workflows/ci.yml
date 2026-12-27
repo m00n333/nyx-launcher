@@ -137,9 +137,9 @@ jobs:
         with:
           tool: cargo-deny@0.22.3
 
-      - name: License check
+      - name: License and source check
         if: runner.os == 'Linux'
-        run: cargo deny --manifest-path src-tauri/Cargo.toml --locked --config deny.toml check licenses
+        run: cargo deny --manifest-path src-tauri/Cargo.toml --locked --config deny.toml check licenses sources
 
   audit:
     name: Audit
@@ -176,12 +176,6 @@ jobs:
         with:
           tool: cargo-audit
 
-      # The three ignores are "unmaintained" warnings with no fixed upgrade:
-      # the zbus/zvariant family comes in transitively through Tauri.
       - name: Cargo audit
         working-directory: src-tauri
-        run: >-
-          cargo audit
-          --ignore RUSTSEC-2026-0370
-          --ignore RUSTSEC-2026-0371
-          --ignore RUSTSEC-2026-0372
+        run: cargo audit

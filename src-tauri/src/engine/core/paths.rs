@@ -391,7 +391,7 @@ pub fn open_game_folder() {
 pub fn open_antivirus_settings() {
     #[cfg(windows)]
     {
-        let _ = tauri_plugin_opener::open_url("windowsdefender://threatsettings", None::<&str>);
+        let _ = open::that_detached("windowsdefender://threatsettings");
     }
 }
 
@@ -488,19 +488,71 @@ fn free_bytes_at(_dir: &std::path::Path) -> Option<u64> {
     None
 }
 
-/// «Show in folder». The opener plugin reveals through D-Bus and, failing that, runs
-/// xdg-open with the AppImage's LD_LIBRARY_PATH and its bundled readline: «/bin/sh:
-/// undefined symbol: rl_trim_arg_from_keyseq» (07.12.2026). In the AppImage the
-/// folder opens through the host's opener instead, without selecting the file.
+/// Ask the native file manager to select a file without passing its name to a shell.
 pub fn reveal_in_folder(path: &std::path::Path) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("APPDIR").is_some() {
-        let folder = path.parent().unwrap_or(path);
-        return super::external::open_with_host_opener(&folder.to_string_lossy())
-            .map_err(|e| format!("Не удалось открыть папку: {}", e));
+    reveal_file(path).map_err(|e| format!("Не удалось открыть папку: {e}"))
+}
+
+#[cfg(target_os = "linux")]
+fn reveal_file(path: &std::path::Path) -> Result<(), String> {
+    use gio::{glib::variant::ToVariant, prelude::FileExt};
+
+    let path = path.canonicalize().map_err(|e| e.to_string())?;
+    // The AppImage uses the host opener with its own environment (external.rs).
+    if std::env::var_os("APPDIR").is_none() {
+        let uri = gio::File::for_path(&path).uri().to_string();
+        let reply =
+            gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).and_then(|bus| {
+                bus.call_sync(
+                    Some("org.freedesktop.FileManager1"),
+                    "/org/freedesktop/FileManager1",
+                    "org.freedesktop.FileManager1",
+                    "ShowItems",
+                    Some(&(vec![uri], "").to_variant()),
+                    None,
+                    gio::DBusCallFlags::NONE,
+                    2000,
+                    gio::Cancellable::NONE,
+                )
+            });
+        if reply.is_ok() {
+            return Ok(());
+        }
     }
-    tauri_plugin_opener::reveal_item_in_dir(path)
-        .map_err(|e| format!("Не удалось открыть папку: {}", e))
+    let folder = path.parent().unwrap_or(&path);
+    super::external::open_with_host_opener(&folder.to_string_lossy())
+}
+
+#[cfg(windows)]
+fn reveal_file(path: &std::path::Path) -> Result<(), String> {
+    let path = dunce::canonicalize(path).map_err(|e| e.to_string())?;
+    let root = std::env::var_os("SystemRoot").ok_or("SystemRoot не задан")?;
+    std::process::Command::new(PathBuf::from(root).join("explorer.exe"))
+        .arg("/select,")
+        .arg(path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn reveal_file(path: &std::path::Path) -> Result<(), String> {
+    let path = path.canonicalize().map_err(|e| e.to_string())?;
+    let status = std::process::Command::new("/usr/bin/open")
+        .arg("-R")
+        .arg(path)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(status.to_string())
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+fn reveal_file(path: &std::path::Path) -> Result<(), String> {
+    open::that_detached(path.parent().unwrap_or(path)).map_err(|e| e.to_string())
 }
 
 /// Uses the system API rather than spawning a shell. Linux goes through the host's
@@ -511,7 +563,7 @@ pub fn open_path(path: &str) {
     {
         return;
     }
-    let _ = tauri_plugin_opener::open_path(path, None::<&str>);
+    let _ = open::that_detached(path);
 }
 
 /// Write to a temp file and rename: an interrupted in-place write leaves

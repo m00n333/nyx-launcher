@@ -118,8 +118,7 @@ fn windows_only() -> Result<(), String> {
 
 fn open_in_bedrock(uri: &str) -> Result<(), String> {
     windows_only()?;
-    tauri_plugin_opener::open_url(uri, None::<&str>)
-        .map_err(|e| format!("Bedrock не открылся: {}", e))
+    open::that_detached(uri).map_err(|e| format!("Bedrock не открылся: {}", e))
 }
 
 fn server_host_ok(host: &str) -> bool {
@@ -154,7 +153,7 @@ async fn install_from_store(app: &AppHandle, job: &Job) -> Result<BedrockInstall
         job.emit(app, 100.0, "Готово");
         return Ok(BedrockInstall::Installed);
     }
-    tauri_plugin_opener::open_url(store_page_uri(), None::<&str>)
+    open::that_detached(store_page_uri())
         .map_err(|e| format!("Microsoft Store не открылся: {}", e))?;
     Ok(BedrockInstall::Store)
 }

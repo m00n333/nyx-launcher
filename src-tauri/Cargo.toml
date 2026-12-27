@@ -24,12 +24,14 @@ serde_json = "1"
 # tauri.conf.json
 tauri = { version = "2", default-features = false, features = ["wry", "compression", "dynamic-acl", "x11", "dbus", "protocol-asset", "tray-icon", "macos-private-api"] }
 tauri-plugin-autostart = "~2.5.1"
-tauri-plugin-single-instance = "2"
+# Tauri #3759 migrates the Linux service to zbus 6 (RUSTSEC-2026-0724).
+# Return to crates.io once this change ships in the stable 2.x plugin.
+tauri-plugin-single-instance = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58" }
 tauri-plugin-updater = "2.14.1"
 tempfile = "3"
 # opens links and folders without a shell, so URL metacharacters cannot be
 # executed as commands
-tauri-plugin-opener = "2"
+open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
 # the webview is not a secure context, so navigator.clipboard is unavailable
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -46,7 +48,7 @@ futures = "0.3"
 hickory-resolver = "0.26"
 dirs = "6"
 md-5 = "0.10"
-rfd = "0.15"
+rfd = "0.18"
 sha1 = "0.10"
 sha2 = "0.10"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
@@ -65,7 +67,11 @@ getrandom = "0.2"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gio = "0.22"
+
 [target.'cfg(windows)'.dependencies]
+dunce = "1"
 # DPAPI for device.key: the file is useless outside the Windows account.
 # Shell/Registry: opening links without the shell's own error dialog, and
 # finding a browser when the https association is broken; Power: a nearly
