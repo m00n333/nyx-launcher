@@ -42,11 +42,13 @@ import {
   IconPencil,
   IconPlay,
   IconPlus,
+  IconX,
   IconSettings,
   IconStop,
   IconTrash,
 } from '../icons'
 
+import { JavaChoices, NumberField } from './ProfileControls'
 import { LOADERS, LoaderChoices } from './LoaderChoices'
 
 const BuildDialog = lazy(() => import('./BuildDialog'))
@@ -391,10 +393,10 @@ function ProfileSettingsModal({
   const [iconBusy, setIconBusy] = useState(false)
   const packIcon = profile.icon && /^https?:\/\//i.test(profile.icon) ? profile.icon : null
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [ramMb, setRamMb] = useState(0)
+  const [ramMb, setRamMb] = useState<number | ''>(0)
   const [jvmArgs, setJvmArgs] = useState('')
-  const [width, setWidth] = useState(0)
-  const [height, setHeight] = useState(0)
+  const [width, setWidth] = useState<number | ''>(0)
+  const [height, setHeight] = useState<number | ''>(0)
   const [javaPath, setJavaPath] = useState('')
   const [javaMajor, setJavaMajor] = useState<number | null>(null)
   const [version, setVersion] = useState(profile.version)
@@ -433,10 +435,9 @@ function ProfileSettingsModal({
     setErr('')
     setBusy(true)
     try {
-      await saveProfileSettings(profile.name, jvmArgs, Math.max(0, Math.floor(width)), Math.max(0, Math.floor(height)), javaPath.trim())
-      await setProfileRam(profile.name, Math.max(0, Math.floor(ramMb)))
-      if (!javaPath.trim() && javaMajor !== null) await setProfileJavaMajor(profile.name, javaMajor)
-      if (!javaPath.trim() && javaMajor === null) await setProfileJavaMajor(profile.name, null)
+      await saveProfileSettings(profile.name, jvmArgs, Math.max(0, Math.floor(Number(width))), Math.max(0, Math.floor(Number(height))), javaPath.trim())
+      await setProfileRam(profile.name, Math.max(0, Math.floor(Number(ramMb))))
+      if (!javaPath.trim()) await setProfileJavaMajor(profile.name, javaMajor)
       const nextLoader = loaderId({ ...profile, loader, fabric: loader === 'fabric' })
       if (version !== profile.version || nextLoader !== loaderId(profile) || (loaderVersion || null) !== (profile.loader_version || null)) {
         if (!window.confirm(t('Смена версии или загрузчика перестраивает сборку. Продолжить?'))) {
@@ -457,12 +458,26 @@ function ProfileSettingsModal({
   }
 
   return (
-    <Modal title={t('Настройки: {name}', { name: profile.name })} onClose={onClose} wide>
-      {!settings ? (
+    <Modal
+      title={t('Настройки: {name}', { name: profile.name })}
+      onClose={onClose}
+      wide
+      footer={settings && (
+        <>
+          <ErrorBox text={err} />
+          <div className="form-actions">
+            <button className="btn" onClick={onClose}>{t('Отмена')}</button>
+            <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? t('Сохранение…') : t('Сохранить')}</button>
+          </div>
+        </>
+      )}
+    >
+      {!settings && err ? <ErrorBox text={err} /> : !settings ? (
         <div className="row gap"><Spinner /> {t('Загрузка…')}</div>
       ) : (
         <div className="form">
-          <Field label={t('Иконка сборки')} hint={t('Логотип сборки из каталога, одно из четырёх стандартных лиц или свой файл: PNG, JPG, WEBP, SVG — картинка обрежется в квадрат')}>
+          <div className="field">
+            <span className="field-label">{t('Иконка сборки')}</span>
             <div className="face-picker" role="group" aria-label={t('Иконка сборки')}>
               {packIcon && (
                 <button
@@ -522,30 +537,26 @@ function ProfileSettingsModal({
                 }}
               />
             </div>
-          </Field>
-          <div className="grid2">
-            <Field label={t('Память (МБ)')} hint={t('0 — выбрать автоматически')}>
-              <input className="input" type="number" min={0} step={256} value={ramMb} onChange={(e) => setRamMb(Number(e.target.value))} />
-            </Field>
-            <Field label={t('Версия Java для сборки')} hint={t('Пустой путь Java — использовать выбранную версию')}>
-              <select className="input" value={javaMajor ?? ''} onChange={(e) => setJavaMajor(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">{t('Автоматически')}</option>
-                {[8, 17, 21, 25].map((m) => <option key={m} value={m}>Java {m}</option>)}
-              </select>
-            </Field>
-            <Field label={t('Ширина окна')} hint={t('0 — по умолчанию')}>
-              <input className="input" type="number" min={0} value={width} onChange={(e) => setWidth(Number(e.target.value))} />
-            </Field>
-            <Field label={t('Высота окна')} hint={t('0 — по умолчанию')}>
-              <input className="input" type="number" min={0} value={height} onChange={(e) => setHeight(Number(e.target.value))} />
-            </Field>
+            <span className="field-hint">{t('Логотип сборки из каталога, одно из четырёх стандартных лиц или свой файл: PNG, JPG, WEBP, SVG — картинка обрежется в квадрат')}</span>
           </div>
-          <Field label={t('Путь к Java')} hint={t('Оставь пустым, чтобы лаунчер сам подобрал или скачал нужную Java')}>
-            <div className="row gap">
-              <input className="input" value={javaPath} onChange={(e) => setJavaPath(e.target.value)} placeholder={t('Авто')} />
-              <button className="btn" onClick={() => void pickJavaPath().then((j) => { if (j) setJavaPath(j.path) }).catch((e) => toast(errorText(e), 'error'))}>{t('Выбрать…')}</button>
+          <div className="grid2 profile-options">
+            <NumberField label={t('Память (МБ)')} hint={t('0 — выбрать автоматически')} step={256} value={ramMb} change={setRamMb} />
+            <JavaChoices major={javaMajor} manual={!!javaPath.trim()} change={setJavaMajor} />
+            <NumberField label={t('Ширина окна')} hint={t('0 — по умолчанию')} value={width} change={setWidth} />
+            <NumberField label={t('Высота окна')} hint={t('0 — по умолчанию')} value={height} change={setHeight} />
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor="profile-java-path">{t('Путь к Java')}</label>
+            <div className="row gap java-path">
+              <input id="profile-java-path" className="input" value={javaPath} onChange={(e) => setJavaPath(e.target.value)} placeholder={t('Авто')} />
+              {javaPath && (
+                <button type="button" className="btn btn-icon" aria-label={t('Сбросить') + ' · ' + t('Путь к Java')}
+                  title={t('Сбросить')} onClick={() => setJavaPath('')}><IconX /></button>
+              )}
+              <button type="button" className="btn" onClick={() => void pickJavaPath().then((j) => { if (j) setJavaPath(j.path) }).catch((e) => toast(errorText(e), 'error'))}>{t('Выбрать…')}</button>
             </div>
-          </Field>
+            <span className="field-hint">{t('Оставь пустым, чтобы лаунчер сам подобрал или скачал нужную Java')}</span>
+          </div>
           <Field label={t('Аргументы JVM')} hint={t('Например: -XX:+UseG1GC. Размер памяти задаётся отдельно.')}>
             <input className="input" value={jvmArgs} onChange={(e) => setJvmArgs(e.target.value)} placeholder="-XX:+UseG1GC" />
           </Field>
@@ -561,11 +572,6 @@ function ProfileSettingsModal({
               </Field>
             </div>
           </details>
-          <ErrorBox text={err} />
-          <div className="form-actions">
-            <button className="btn" onClick={onClose}>{t('Отмена')}</button>
-            <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>{busy ? t('Сохранение…') : t('Сохранить')}</button>
-          </div>
         </div>
       )}
     </Modal>

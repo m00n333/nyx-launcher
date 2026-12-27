@@ -560,10 +560,10 @@ export function applyAppearance(input: Appearance): void {
     '--warn-text': readableTone(warnBase, panel, light ? 0.25 : 0.45),
 
     '--line-w': `${lineW}px`,
-    '--radius-xs': px(radius / 2),
-    '--radius-sm': px((radius * 2) / 3),
+    '--radius-xs': px(Math.round(radius / 2)),
+    '--radius-sm': px(Math.round((radius * 2) / 3)),
     '--radius': px(radius),
-    '--radius-lg': px((radius * 4) / 3),
+    '--radius-lg': px(Math.round((radius * 4) / 3)),
     '--panel-filter': panelFilter,
     '--bg-blur': px(bgBlur),
   }

@@ -190,7 +190,13 @@ export function CatalogResults({
   )
 }
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, footer }: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  wide?: boolean
+  footer?: ReactNode
+}) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
@@ -201,6 +207,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
           </button>
         </div>
         <div className="modal-body">{children}</div>
+        {footer && <div className="modal-footer">{footer}</div>}
       </div>
     </div>
   )

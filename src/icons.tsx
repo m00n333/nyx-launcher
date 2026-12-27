@@ -201,6 +201,10 @@ export function IconStop(p: IconProps) {
   )
 }
 
+export function IconMinus(p: IconProps) {
+  return <Svg {...p}><path d="M5 12h14" /></Svg>
+}
+
 export function IconPlus(p: IconProps) {
   return (
     <Svg {...p}>
