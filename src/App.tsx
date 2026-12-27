@@ -36,12 +36,6 @@ import {
 import { CommandPalette, type PaletteItem } from './CommandPalette'
 import { BuildIconView, buildIconOf, loadBuildIcons } from './BuildFace'
 import { BuildsScreen } from './screens/BuildsScreen'
-import { ContentScreen } from './screens/ContentScreen'
-import { ModpacksScreen } from './screens/ModpacksScreen'
-import { AccountsScreen } from './screens/AccountsScreen'
-import { SkinsScreen } from './screens/SkinsScreen'
-import { WorldsScreen } from './screens/WorldsScreen'
-import { ServersScreen } from './screens/ServersScreen'
 import { UpdatePrompt, useLauncherUpdate } from './screens/LauncherUpdate'
 import { WelcomeModal } from './screens/WelcomeModal'
 import { t, useLocale } from './i18n'
@@ -146,6 +140,12 @@ export interface AppCtx {
   openContent: (kind?: ContentKind) => void
 }
 
+const ContentScreen = lazy(() => import('./screens/ContentScreen').then(m => ({ default: m.ContentScreen })))
+const ModpacksScreen = lazy(() => import('./screens/ModpacksScreen').then(m => ({ default: m.ModpacksScreen })))
+const AccountsScreen = lazy(() => import('./screens/AccountsScreen').then(m => ({ default: m.AccountsScreen })))
+const SkinsScreen = lazy(() => import('./screens/SkinsScreen').then(m => ({ default: m.SkinsScreen })))
+const WorldsScreen = lazy(() => import('./screens/WorldsScreen').then(m => ({ default: m.WorldsScreen })))
+const ServersScreen = lazy(() => import('./screens/ServersScreen').then(m => ({ default: m.ServersScreen })))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
 
 export default function App() {
@@ -269,6 +269,15 @@ export default function App() {
     })()
   }, [reloadProfiles])
 
+  // IPC returns a fresh array on every poll. Keep the shared context stable when nothing changed.
+  const runningRequest = useRef(0)
+  const refreshRunning = useCallback(() => {
+    const id = ++runningRequest.current
+    void runningGames().then(next => setRunning(prev =>
+      id !== runningRequest.current || (prev.length === next.length && prev.every((name, i) => name === next[i])) ? prev : next
+    )).catch(() => {})
+  }, [])
+
   // Launch events and running games.
   useEffect(() => {
     const unsubs: Array<() => void> = []
@@ -282,21 +291,33 @@ export default function App() {
     void gameExitEvent((profile) => {
       toast(profile ? t('Игра закрыта: {profile}', { profile }) : t('Игра закрыта'))
       setLaunch((prev) => (prev && (!profile || prev.profile === profile) ? null : prev))
-      void runningGames().then(setRunning).catch(() => {})
+      refreshRunning()
     }).then((u) => {
       if (!alive) u?.()
       else if (u) unsubs.push(u)
     })
+    const syncFocus = () => {
+      document.documentElement.toggleAttribute('data-inactive', !document.hasFocus())
+    }
+    syncFocus()
+    window.addEventListener('focus', syncFocus)
+    window.addEventListener('blur', syncFocus)
     const poll = window.setInterval(() => {
-      void runningGames().then(setRunning).catch(() => {})
+      if (!document.hidden) refreshRunning()
     }, 4000)
-    void runningGames().then(setRunning).catch(() => {})
+    const onVisibility = () => { if (!document.hidden) refreshRunning() }
+    document.addEventListener('visibilitychange', onVisibility)
+    refreshRunning()
     return () => {
       alive = false
       window.clearInterval(poll)
+      window.removeEventListener('focus', syncFocus)
+      window.removeEventListener('blur', syncFocus)
+      document.documentElement.removeAttribute('data-inactive')
+      document.removeEventListener('visibilitychange', onVisibility)
       for (const u of unsubs) u()
     }
-  }, [])
+  }, [refreshRunning])
 
   const play = useCallback(
     async (profile: Profile) => {
@@ -333,7 +354,7 @@ export default function App() {
           profile.name, nick, ram, auth, Math.round(performance.now() - started) + prepMs,
         )
         // Refresh the play/stop action immediately instead of waiting for the next poll.
-        void runningGames().then(setRunning).catch(() => {})
+        refreshRunning()
         if (outcome === 'started') {
           toast(t('Запуск: {profile}', { profile: profile.name }), 'success')
           setLaunch((prev) => (prev ? { ...prev, running: false, pct: 100, msg: t('Игра запущена') } : prev))
@@ -349,18 +370,18 @@ export default function App() {
         pendingLaunches.current.delete(profile.name)
       }
     },
-    [accounts, activeAccount],
+    [accounts, activeAccount, refreshRunning],
   )
 
   const stop = useCallback(async (profile?: string) => {
     try {
       await stopGame(profile)
       toast(t('Игра остановлена'))
-      void runningGames().then(setRunning).catch(() => {})
+      refreshRunning()
     } catch (e) {
       toast(errorText(e), 'error')
     }
-  }, [])
+  }, [refreshRunning])
 
   const openContent = useCallback((kind: ContentKind = 'mod') => {
     setContentRequest({ id: ++contentSeq.current, kind })
@@ -426,7 +447,7 @@ export default function App() {
   }, [profiles, setActiveProfile, paletteOpen, locale])
 
   return (
-    <div className="app">
+    <div className="app" data-game-running={running.length || undefined}>
       <div className="app-bg" aria-hidden="true"><div className="winter-snow" /></div>
       <aside className="rail">
         <div className="rail-brand">
@@ -502,19 +523,21 @@ export default function App() {
       <main className="workspace" key={tab}>
         <div className="workspace-view">
           {tab === 'builds' && <BuildsScreen ctx={ctx} />}
-          {tab === 'content' && (
-            <ContentScreen
-              ctx={ctx}
-              request={contentRequest}
-              onRequestHandled={() => setContentRequest(null)}
-            />
-          )}
-          {tab === 'modpacks' && <ModpacksScreen ctx={ctx} />}
-          {tab === 'accounts' && <AccountsScreen ctx={ctx} />}
-          {tab === 'skins' && <SkinsScreen ctx={ctx} />}
-          {tab === 'worlds' && <WorldsScreen ctx={ctx} />}
-          {tab === 'servers' && <ServersScreen ctx={ctx} />}
-          {tab === 'settings' && <Suspense fallback={<Spinner />}><SettingsScreen ctx={ctx} update={update} /></Suspense>}
+          <Suspense fallback={<Spinner />}>
+            {tab === 'content' && (
+              <ContentScreen
+                ctx={ctx}
+                request={contentRequest}
+                onRequestHandled={() => setContentRequest(null)}
+              />
+            )}
+            {tab === 'modpacks' && <ModpacksScreen ctx={ctx} />}
+            {tab === 'accounts' && <AccountsScreen ctx={ctx} />}
+            {tab === 'skins' && <SkinsScreen ctx={ctx} />}
+            {tab === 'worlds' && <WorldsScreen ctx={ctx} />}
+            {tab === 'servers' && <ServersScreen ctx={ctx} />}
+            {tab === 'settings' && <SettingsScreen ctx={ctx} update={update} />}
+          </Suspense>
         </div>
       </main>
       <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />

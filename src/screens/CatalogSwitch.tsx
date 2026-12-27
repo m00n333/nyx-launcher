@@ -75,6 +75,8 @@ export async function cfFiles(project: string, gameVersion = ''): Promise<MrVers
 
 
 // The list and details may need the same image at the same time.
+// A short, bounded cache avoids repeated IPC and disk reads when revisiting a page.
+const iconCache = new Map<string, { src: string; until: number }>()
 const pendingIcons = new Map<string, Promise<string | null>>()
 
 export function CatalogIcon({ url, children }: { url?: string | null; children: ReactNode }) {
@@ -87,9 +89,21 @@ export function CatalogIcon({ url, children }: { url?: string | null; children: 
     let active = true
     const start = () => {
       if (!active) return
+      const cached = iconCache.get(url)
+      if (cached && cached.until > Date.now()) {
+        setLoaded({ url, src: cached.src })
+        return
+      }
       let request = pendingIcons.get(url)
       if (!request) {
         request = invoke<string | null>('catalog_icon', { url })
+          .then(data => {
+            if (data && data.length <= 96 * 1024) {
+              if (iconCache.size >= 48) iconCache.delete(iconCache.keys().next().value!)
+              iconCache.set(url, { src: data, until: Date.now() + 120_000 })
+            }
+            return data
+          })
           .catch(() => null).finally(() => pendingIcons.delete(url))
         pendingIcons.set(url, request)
       }

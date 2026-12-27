@@ -1688,10 +1688,47 @@ select.input {
   cursor: pointer;
 }
 
-.select-auto {
+.catalog-sort {
+  position: relative;
+  width: min(100%, 208px);
   flex: none;
-  width: auto;
 }
+.catalog-sort .version-toggle { justify-content: space-between; gap: 8px; }
+.catalog-sort .version-toggle span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.catalog-sort svg { flex: none; }
+.catalog-sort .version-toggle[aria-expanded=true] { --stroke: var(--accent); }
+.catalog-sort-menu {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 4px) 0 auto;
+  display: grid;
+  padding: 4px;
+  max-height: min(260px, 40vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.catalog-sort-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: max(36px, var(--control-sm));
+  padding: 8px;
+  border: 0;
+  border-radius: max(0px, calc(var(--radius-sm) - 5px));
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+.catalog-sort-menu button:hover { background: var(--hover); }
+.catalog-sort-menu button[aria-checked=true] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.catalog-sort-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .check {
   display: inline-flex;
@@ -7291,3 +7328,9 @@ html[data-winter='true'] .pv-head::after { z-index: -1; }
 }
 .loader-choices button { padding-inline: 3px; border-radius: max(0px, calc(var(--radius) - 4px)); }
 .btn.build-export { white-space: normal; overflow-wrap: anywhere; height: auto; }
+
+/* Leave progress indicators live while the game owns the foreground. */
+html[data-inactive] .app[data-game-running] :is(.star-orbit, .star-moon, .star-main, .spark, .orbit-moon, .sample-satellite),
+html[data-inactive] .app[data-game-running] :is(.winter-snow, .winter-option, .hero-art, .first-run-art, .pv-head)::after {
+  animation-play-state: paused;
+}

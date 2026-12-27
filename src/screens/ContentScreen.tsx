@@ -1,3 +1,4 @@
+import { CatalogSort } from './CatalogSort'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CatalogIcon, CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
 import type { AppCtx } from '../App'
@@ -436,13 +437,7 @@ function ContentBrowser({ ctx, kind, onClose, onInstalled }: { ctx: AppCtx; kind
           />
         </div>
         <button className="btn btn-primary" onClick={() => void search(0)}>{t('Найти')}</button>
-        <select className="input select-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="relevance">{t('По релевантности')}</option>
-          <option value="downloads">{t('По скачиваниям')}</option>
-          {source === 'Modrinth' && <option value="follows">{t('По подписчикам')}</option>}
-          <option value="newest">{t('Новые')}</option>
-          <option value="updated">{t('Обновлённые')}</option>
-        </select>
+        <CatalogSort source={source} value={sort} change={setSort} />
         <div className="browser-filters">
           <label className="check"><input type="checkbox" checked={fitVersion} onChange={(e) => setFitVersion(e.target.checked)} /> {t('под {version}', { version: profile.version })}</label>
           {kind === 'mod' && <label className="check"><input type="checkbox" checked={fitLoader} onChange={(e) => setFitLoader(e.target.checked)} /> {t('под {loader}', { loader })}</label>}

@@ -147,6 +147,7 @@ export const dict: Record<string, string> = {
   "Modrinth — {kind}": "Modrinth - {kind}",
   "Поиск по Modrinth…": "Modrinth'i arayın…",
   "Найти": "Aramak",
+  "Сортировка": "Sıralama",
   "По релевантности": "Alaka düzeyi",
   "По скачиваниям": "İndirilenler",
   "По подписчикам": "Takipçiler",

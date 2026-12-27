@@ -5,6 +5,7 @@ use super::gameserver::track_server_hop;
 use super::pipeline::AuthSource;
 use crate::engine::*;
 use serde_json::Value;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -1143,26 +1144,23 @@ pub(super) fn spawn_log_reader_probed(
     server: ServerSlot,
     probe: Option<Arc<super::launch_perf::WindowProbe>>,
 ) -> Arc<std::sync::atomic::AtomicBool> {
-    let batch: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let batch = Arc::new(Mutex::new(VecDeque::<String>::new()));
+    // Wake once per burst, not every 120 ms throughout an idle game session.
+    let (wake, ready) = std::sync::mpsc::sync_channel(1);
     let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let finished = done.clone();
 
-    let (b, d, a) = (batch.clone(), done.clone(), app.clone());
+    let (b, a) = (batch.clone(), app.clone());
     std::thread::spawn(move || {
-        use std::sync::atomic::Ordering;
-        loop {
+        while ready.recv().is_ok() {
             std::thread::sleep(std::time::Duration::from_millis(LOG_FLUSH_MS));
-            let lines = b
+            let mut lines = b
                 .lock()
                 .map(|mut v| std::mem::take(&mut *v))
                 .unwrap_or_default();
             if !lines.is_empty() {
-                // The screen gets only masked lines; the file on disk was written raw.
-                let shown = super::livelog::publish_live_log(&a, &lines);
+                let shown = super::livelog::publish_live_log(&a, lines.make_contiguous());
                 let _ = a.emit("game-log", shown);
-            }
-            if d.load(Ordering::Relaxed) {
-                break;
             }
         }
     });
@@ -1203,11 +1201,14 @@ pub(super) fn spawn_log_reader_probed(
                         track_server_hop(l, &server, &app_hop);
                     }
                     if let Ok(mut v) = batch.lock() {
+                        if v.is_empty() {
+                            let _ = wake.try_send(());
+                        }
                         for l in out {
                             if v.len() >= LOG_BATCH_MAX {
-                                v.remove(0);
+                                v.pop_front();
                             }
-                            v.push(l);
+                            v.push_back(l);
                         }
                     }
                 }

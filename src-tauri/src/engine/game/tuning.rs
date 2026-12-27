@@ -9,14 +9,13 @@ use crate::engine::{content_dir, data_dir, profile_dir, SHARED_DIRS};
 
 /// GC settings shared by auto-tuning and the FPS boost mode, so the two can
 /// never drift into two different profiles for the same JVM.
+/// Let G1 adapt young generation size and survivor ages during bursty chunk generation.
 pub const GC_FLAGS: &[&str] = &[
     "-XX:+UseG1GC",
     "-XX:+ParallelRefProcEnabled",
     "-XX:MaxGCPauseMillis=50",
     "-XX:+UnlockExperimentalVMOptions",
     "-XX:+DisableExplicitGC",
-    "-XX:G1NewSizePercent=30",
-    "-XX:G1MaxNewSizePercent=40",
     "-XX:G1HeapRegionSize=8M",
     "-XX:G1ReservePercent=20",
     "-XX:G1HeapWastePercent=5",
@@ -24,9 +23,7 @@ pub const GC_FLAGS: &[&str] = &[
     "-XX:InitiatingHeapOccupancyPercent=15",
     "-XX:G1MixedGCLiveThresholdPercent=90",
     "-XX:G1RSetUpdatingPauseTimePercent=5",
-    "-XX:SurvivorRatio=32",
     "-XX:+PerfDisableSharedMem",
-    "-XX:MaxTenuringThreshold=1",
 ];
 
 /// Reserves the whole heap up front: steadier frame times, a slower first
