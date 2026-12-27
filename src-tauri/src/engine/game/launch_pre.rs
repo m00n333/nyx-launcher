@@ -105,6 +105,8 @@ impl Preflight {
             skin: planned
                 .skin_server
                 .as_ref()
+                // Ely.by prefers a version-specific library after classpath merge.
+                .filter(|url| url.as_str() != ELY_SERVER)
                 .map(|url| Job::spawn(prepare_skin_server(url.clone()))),
             planned,
         }

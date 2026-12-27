@@ -125,8 +125,7 @@ pub fn set_texture_slim(
     engine::set_texture_slim(&kind, &file, slim, manual)
 }
 
-/// Face of the skin the account wears: active Mojang skin, local applied skin
-/// or the public head render. Returns an 8×8 PNG data URL.
+/// Account avatar as an 8×8 PNG. Ely.by resolves only its own public profile.
 #[tauri::command]
 pub async fn account_face(
     account_id: String,

@@ -20,9 +20,9 @@ export function invalidateSkinFaces() {
   for (const listener of listeners) listener()
 }
 
-function loadFace(account: FaceAccount): Promise<string | null> {
+function loadFace(account: FaceAccount, refresh = false): Promise<string | null> {
   const key = keyOf(account)
-  if (cache.has(key)) return Promise.resolve(cache.get(key) ?? null)
+  if (!refresh && cache.has(key)) return Promise.resolve(cache.get(key) ?? null)
   const gen = version
   const inflight = pending.get(key)
   if (inflight && inflight.gen === gen) return inflight.promise
@@ -32,11 +32,11 @@ function loadFace(account: FaceAccount): Promise<string | null> {
   )
     .then((url) => {
       const value = typeof url === 'string' && url ? url : null
-      if (gen === version) cache.set(key, value)
+      if (gen === version && (value || account.kind !== 'ely')) cache.set(key, value)
       return value
     })
     .catch(() => {
-      if (gen === version) cache.set(key, null)
+      if (gen === version && account.kind !== 'ely') cache.set(key, null)
       return null
     })
     .finally(() => {
@@ -44,6 +44,16 @@ function loadFace(account: FaceAccount): Promise<string | null> {
     })
   pending.set(key, { gen, promise })
   return promise
+}
+
+/** Update the selected Ely.by profile without clearing other accounts or losing a good face on network failure. */
+export async function refreshElyFace(account: FaceAccount): Promise<boolean> {
+  if (account.kind !== 'ely') return false
+  const gen = version
+  const face = await loadFace(account, true)
+  if (!face || gen !== version) return false
+  for (const listener of listeners) listener()
+  return true
 }
 
 export function useAccountFace(account: FaceAccount | null | undefined): string | null {

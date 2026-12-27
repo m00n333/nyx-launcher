@@ -2087,6 +2087,7 @@ pub(crate) struct StartSpec {
     pub quick_server: Option<String>,
     /// authlib-injector's jar, held open while the game runs.
     pub agent: Option<Arc<GameAgent>>,
+    pub ely_log: Option<String>,
 }
 
 /// Start: the command line goes to Java (through an argument file when Windows would not take it
@@ -2107,6 +2108,7 @@ pub(crate) async fn start_game(
         settings,
         quick_server,
         agent,
+        ely_log,
     } = spec;
     // Captured separately from the game's own log: it also covers crashes that
     // happen before the game logger is initialized.
@@ -2174,6 +2176,10 @@ pub(crate) async fn start_game(
         grant_java_microphone(&java).await;
         let log_file =
             std::fs::File::create(&log_path).map_err(|e| io_fail("Лог запуска", &log_path, &e))?;
+        if let Some(line) = &ely_log {
+            use std::io::Write;
+            let _ = writeln!(&log_file, "{line}");
+        }
         let start = std::time::Instant::now();
         // Wall clock too: crash evidence is filtered by file mtime, and Instant has
         // no common ground with a file timestamp.

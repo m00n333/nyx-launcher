@@ -56,7 +56,7 @@ impl Session {
     }
 }
 
-fn http() -> Result<Client, String> {
+pub(crate) fn ely_http() -> Result<Client, String> {
     static HTTP: std::sync::OnceLock<Client> = std::sync::OnceLock::new();
     if let Some(client) = HTTP.get() {
         return Ok(client.clone());
@@ -206,7 +206,7 @@ pub async fn ely_login(
     }
     ACTIVE.store(attempt, Ordering::SeqCst);
     let attempt = Attempt(attempt);
-    let client = http()?;
+    let client = ely_http()?;
     let response = client
         .post(DEVICE)
         .form(&[("client_id", id), ("scope", SCOPE)])
@@ -327,7 +327,7 @@ pub async fn ely_forget(id: &str) -> Result<bool, String> {
         session
     };
     // Local sign-out must also work without a network connection.
-    match (http(), session) {
+    match (ely_http(), session) {
         (Ok(client), Some(session)) => Ok(revoke(&client, &session).await),
         _ => Ok(false),
     }
@@ -336,7 +336,7 @@ pub async fn ely_forget(id: &str) -> Result<bool, String> {
 pub async fn resolve_ely(id: &str) -> Result<ResolvedAuth, String> {
     let raw = secrets::get(&format!("ely:{id}")).ok_or(INVALID)?;
     let mut session: Session = serde_json::from_str(&raw).map_err(|_| INVALID)?;
-    let client = http()?;
+    let client = ely_http()?;
     if session.oauth_client_id.is_empty() {
         checked(
             client
@@ -415,7 +415,7 @@ mod tests {
         assert!(secrets::get(&format!("ely:{id}")).is_none());
         let auth = launch.expect("profile resolution").auth;
         assert!(account["uuid"] == auth.uuid && auth.yggdrasil == ELY_SERVER);
-        let response = send_retry(http().unwrap().get(INFO).bearer_auth(auth.token))
+        let response = send_retry(ely_http().unwrap().get(INFO).bearer_auth(auth.token))
             .await
             .unwrap();
         assert!(

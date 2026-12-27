@@ -81,6 +81,7 @@ async fn sign_in(app: AppHandle, source: AuthSource, nick: String) -> Result<Arc
 /// answer) and the authlib-injector agent with the description handed to it.
 struct Skin {
     auth: Auth,
+    ely: Option<ElyAuthlib>,
     agent: Option<String>,
     prefetched: Option<String>,
     held: Option<Arc<GameAgent>>,
@@ -96,22 +97,32 @@ struct Skin {
 async fn skin_server(
     app: AppHandle,
     who: Node<Arc<Who>>,
+    ready: Node<Arc<Ready>>,
     started: Option<SkinJob>,
 ) -> Result<Arc<Skin>, String> {
     let w = who.get().await?;
-    work_begins();
     let mut auth = w.auth.clone();
-    let none = |auth: Auth| {
+    let without_agent = |auth: Auth, ely| {
         Arc::new(Skin {
             auth,
+            ely,
             agent: None,
             prefetched: None,
             held: None,
         })
     };
     if auth.yggdrasil.is_empty() {
-        return Ok(none(auth));
+        return Ok(without_agent(auth, None));
     }
+    if auth.yggdrasil == ELY_SERVER {
+        let game = ready.get().await?;
+        work_begins();
+        match ElyAuthlib::prepare(&game.libraries_dir, &game.classpath).await {
+            Ok(patch) => return Ok(without_agent(auth, Some(patch))),
+            Err(reason) => warn(&app, &format!("Ely.by: {reason}. Запускаем с authlib-injector. На серверах без текстур скины могут не отображаться.")),
+        }
+    }
+    work_begins();
     let ygg = match started {
         Some((url, job)) if url == auth.yggdrasil => match job.answer().await {
             Some(done) => done,
@@ -133,6 +144,7 @@ async fn skin_server(
             );
             Ok(Arc::new(Skin {
                 auth,
+                ely: None,
                 agent: Some(agent),
                 prefetched: Some(prefetched),
                 held: Some(Arc::new(jar)),
@@ -150,7 +162,7 @@ async fn skin_server(
                 ),
             );
             auth = offline_keeping_uuid(&auth);
-            Ok(none(auth))
+            Ok(without_agent(auth, None))
         }
         Ygg::NoAgent(e) => {
             warn(
@@ -161,7 +173,7 @@ async fn skin_server(
                 ),
             );
             auth = offline_keeping_uuid(&auth);
-            Ok(none(auth))
+            Ok(without_agent(auth, None))
         }
     }
 }
@@ -523,12 +535,6 @@ pub(crate) async fn launch(
     } else {
         Node::from_future(sign_in(app.clone(), auth_source, nick))
     };
-    let skin: Node<Arc<Skin>> = g.spawn(
-        "skin-server",
-        "net",
-        None,
-        skin_server(app.clone(), who.clone(), pre.take_skin()),
-    );
     let java_pick = |g: &mut Graph| -> Node<Option<PathBuf>> {
         let (app, profile) = (app.clone(), profile.clone());
         g.spawn("java-pick", "java", Some((0.0, 60.0)), async move {
@@ -552,6 +558,12 @@ pub(crate) async fn launch(
             )
         }
     };
+    let skin: Node<Arc<Skin>> = g.spawn(
+        "skin-server",
+        "net",
+        None,
+        skin_server(app.clone(), who.clone(), ready.clone(), pre.take_skin()),
+    );
     let mods: Node<Arc<ModsOut>> = {
         let ask = ModsAsk {
             profile: profile.clone(),
@@ -673,7 +685,10 @@ pub(crate) async fn launch(
     let mut args = jvm_args(&ArgsInput {
         v: &ready.v,
         main_class: &ready.main_class,
-        classpath: &ready.classpath,
+        classpath: skin
+            .ely
+            .as_ref()
+            .map_or(&ready.classpath, |ely| &ely.classpath),
         nick: &who.nick,
         game_dir: &game_dir,
         assets_root: &ready.assets_root,
@@ -691,9 +706,13 @@ pub(crate) async fn launch(
         java_major,
         platform: &platform,
     });
+    if let Some(ely) = &skin.ely {
+        ely.configure_launch(&mut args, platform.path_sep())?;
+    }
     // The class archive of the JVM (Java 19+): the game reads it on every start after the first.
     // A catalogue pack keeps its own arguments and is left alone.
-    if !super::cds::blocked_by_agent(&args)
+    if skin.ely.is_none()
+        && !super::cds::blocked_by_agent(&args)
         && super::cds::wanted(
             &settings,
             java_major,
@@ -723,6 +742,10 @@ pub(crate) async fn launch(
             settings,
             quick_server,
             agent: skin.held.clone(),
+            ely_log: (auth.yggdrasil == ELY_SERVER).then(|| match &skin.ely {
+                Some(ely) => format!("[Nyx] Ely.by classpath: authlib-{}.jar; missing skins: https://skinsystem.ely.by/profile/", ely.revision),
+                None => "[Nyx] Ely.by fallback: authlib-injector 1.2.8; no username lookup".into(),
+            }),
         },
         &perf,
     )

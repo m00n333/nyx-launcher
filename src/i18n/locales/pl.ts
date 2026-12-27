@@ -270,6 +270,8 @@ export const dict: Record<string, string> = {
   "Скин добавлен в библиотеку": "Skórka dodana do biblioteki",
   "Плащ добавлен в библиотеку": "Cape dodany do biblioteki",
   "Удалить «{name}» из библиотеки?": "Usunąć „{name}” z biblioteki?",
+  "Скин берётся из профиля Ely.by. После смены скина на сайте нажми «Обновить».": "Skórka pochodzi z profilu Ely.by. Po zmianie na stronie odśwież ją tutaj.",
+  "Не удалось получить скин Ely.by. Проверь профиль и повтори попытку.": "Nie udało się pobrać skórki Ely.by. Sprawdź profil i spróbuj ponownie.",
   "Скины": "Skórki",
   "Локальная библиотека скинов и плащей для оффлайн-аккаунтов и игры с модами": "Lokalna biblioteka skórek i peleryn dla kont offline i modowanej gry",
   "Загрузить скин": "Prześlij skórkę",

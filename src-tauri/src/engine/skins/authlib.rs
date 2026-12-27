@@ -32,7 +32,7 @@ pub async fn ensure_authlib_injector() -> Result<PathBuf, String> {
         let _ = std::fs::remove_file(&stamp);
     }
     let have = std::fs::read_to_string(&stamp).unwrap_or_default();
-    if jar.exists() && have == AUTHLIB_STAMP {
+    if have == AUTHLIB_STAMP && open_checked(&jar).is_ok() {
         return Ok(jar);
     }
     // The jar of an earlier launcher (feed build) is replaced by the pinned one.
@@ -56,7 +56,8 @@ pub async fn ensure_authlib_injector() -> Result<PathBuf, String> {
         }
         Err(e) => {
             let _ = std::fs::remove_file(&next);
-            if jar.exists() {
+            // Never run an unverified cached agent if the download failed.
+            if open_checked(&jar).is_ok() {
                 return Ok(jar);
             }
             Err(e)

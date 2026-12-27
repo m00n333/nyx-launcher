@@ -18,7 +18,8 @@ Everything is visible in the code. Intercept the traffic and compare it with thi
 | --- | --- | --- |
 | Minecraft, Java, Fabric/Forge/NeoForge/Quilt | the official sites of Mojang, Adoptium/Azul and the loader projects | hashes from their own lists |
 | Mods and modpacks | [Modrinth](https://modrinth.com) and CurseForge through the public `https://api.curse.tools` mirror | hashes from their metadata and files |
-| The authlib-injector skin agent | the project's site and its GitHub releases | sha256 |
+| Ely.by authlib | dl.freesmlauncher.org or files.pineconemc.ru | size and SHA-256 pinned in Nyx |
+| The fallback authlib-injector agent | the project's site and its GitHub releases | sha256 |
 | The table of pinned performance mods | shipped inside the launcher (`src-tauri/src/engine/game/perf-profiles.json`) | bundled with the build; files themselves come from Modrinth with hashes |
 | Shaders and simple textures of the graphics levels | Modrinth, from fixed lists in [shaders.rs](src-tauri/src/engine/game/shaders.rs) and [presets.rs](src-tauri/src/engine/game/presets.rs) | hash of every file |
 | The IP address of a host, when the system DNS cannot find it | the host name is asked over HTTPS from public DNS: Cloudflare `1.1.1.1`, Google `8.8.8.8`, Yandex `77.88.8.8`. Only after the system resolver failed or stayed silent. Nothing but the host name is sent | the connection still checks the site's certificate ([doh.rs](src-tauri/src/engine/core/doh.rs)) |
@@ -27,7 +28,7 @@ The launcher connects directly to the listed services where available.
 
 ## Ely.by
 
-In **0.2.2**, select **Accounts → Ely.by**. Nyx shows a one-time code and opens your system browser. If it does not open, visit [account.ely.by/code](https://account.ely.by/code). Check the address, the name **Nyx Launcher** and the code. Approve only requests you started yourself. Never share a code. Enter your password and second factor only on Ely.by.
+Starting with **0.2.2**, select **Accounts → Ely.by**. Nyx shows a one-time code and opens your system browser. If it does not open, visit [account.ely.by/code](https://account.ely.by/code). Check the address, the name **Nyx Launcher** and the code. Approve only requests you started yourself. Never share a code. Enter your password and second factor only on Ely.by.
 
 Version 0.2.1 used an in-app password form. If you still see it, close it and check the version. You can remove an existing 0.2.1 session under Accounts, then sign in again using your browser.
 
@@ -37,6 +38,14 @@ Version 0.2.1 used an in-app password form. If you still see it, close it and ch
 - Nyx requests only profile access (`account_info`) and a game session (`minecraft_server_session`). It does not request email or a refresh token. The [sign-in window](src/screens/AccountsScreen.tsx) gets the confirmation code and then the record ID, account type, username and UUID.
 - The [encrypted vault](src-tauri/src/secrets.rs) holds the game token. Minecraft receives it at launch. The [launch code](src-tauri/src/engine/game/launch.rs) keeps the token out of temporary argument files. The game, mods and programs that can inspect process arguments may still have access to it. Only run trusted builds.
 - Removing an account deletes the local session and requests server-side revocation. If the server does not confirm revocation, Nyx warns you. Check permissions in your [Ely.by account](https://account.ely.by/). Revoking a token and removing app consent are separate actions.
+
+### Ely.by skins
+
+Since 0.2.3, the [account avatar](src-tauri/src/engine/skins/heads.rs) uses the public Ely.by profile by UUID and a PNG from ely.by over HTTPS. This lookup sends no token.
+
+For Ely.by sessions, Nyx selects a [pinned authlib build](src-tauri/src/engine/skins/ely_authlib.rs) matching the installed version, keeping the original library intact. Missing skins may be requested by player name from `https://skinsystem.ely.by/profile/`. These requests disclose player names to Ely.by. Server plugins and mods may affect which texture wins. Other players need server or client support to see your skin.
+
+The instance’s `logs/launcher-latest.log` shows the JAR on the `[Nyx] Ely.by classpath` line. If a compatible build is unavailable, Nyx warns you and uses authlib-injector without name lookup. Look for `[Nyx] Ely.by fallback` in the log.
 
 ### How to check
 

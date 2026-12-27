@@ -14,6 +14,7 @@ import {
   openUrl,
   type Account,
 } from '../api'
+import { refreshElyFace } from '../skinFace'
 import { AccountAvatar, Empty, ErrorBox, Field, Modal, PageHead, Spinner, toast } from '../ui'
 import { IconExternal, IconLogin, IconMicrosoft, IconPlus, IconRefresh, IconTrash } from '../icons'
 import { t } from '../i18n'
@@ -416,6 +417,7 @@ function ElyLogin({ ctx, close }: { ctx: AppCtx; close: () => void }) {
         if (!active) return
         const app = current.current.ctx
         await app.saveAccounts([...app.accounts.filter(a => a.id !== account.id), account], account.id)
+        void refreshElyFace(account)
         if (active) {
           toast(t('Вход выполнен: {nick}', { nick: account.nick }), 'success')
           current.current.close()

@@ -11,12 +11,13 @@ import {
   saveTexture,
   setLocalSkin,
   setTextureSlim,
+  type Account,
   type MsProfile,
   type TextureEntry,
   type TextureKind,
 } from '../api'
 import { AccountAvatar, Empty, ErrorBox, PageHead, Spinner, toast } from '../ui'
-import { invalidateSkinFaces } from '../skinFace'
+import { invalidateSkinFaces, refreshElyFace } from '../skinFace'
 import { IconCheck, IconSkins, IconTrash, IconUpload } from '../icons'
 import { t } from '../i18n'
 
@@ -154,6 +155,8 @@ export function SkinsScreen({ ctx }: { ctx: AppCtx }) {
         </button>
       </PageHead>
 
+      {acc?.kind === 'ely' && <ElySkinPanel key={acc.id} account={acc} />}
+
       <div className="tabs" role="tablist" aria-label={t('Библиотека')}>
         <button role="tab" aria-selected={tab === 'skins'} className={`tab${tab === 'skins' ? ' active' : ''}`} onClick={() => setTab('skins')}>{t('Скины')}</button>
         <button role="tab" aria-selected={tab === 'capes'} className={`tab${tab === 'capes' ? ' active' : ''}`} onClick={() => setTab('capes')}>{t('Плащи')}</button>
@@ -221,7 +224,7 @@ export function SkinsScreen({ ctx }: { ctx: AppCtx }) {
         </div>
       )}
 
-      {msAcc ? (
+      {acc?.kind === 'ely' ? null : msAcc ? (
         <MsSkinPanel accountId={msAcc.id} nick={msAcc.nick} />
       ) : (
         <section className="section">
@@ -236,6 +239,34 @@ export function SkinsScreen({ ctx }: { ctx: AppCtx }) {
         </section>
       )}
     </div>
+  )
+}
+
+function ElySkinPanel({ account }: { account: Account }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const refresh = async () => {
+    setBusy(true)
+    setFailed(false)
+    setFailed(!(await refreshElyFace(account)))
+    setBusy(false)
+  }
+
+  return (
+    <section className="section">
+      <div className="ms-skin-locked">
+        <AccountAvatar account={account} size={48} />
+        <div className="list-main">
+          <div className="list-title">{account.nick} · Ely.by</div>
+          <div className="list-sub muted">{t('Скин берётся из профиля Ely.by. После смены скина на сайте нажми «Обновить».')}</div>
+        </div>
+        <button className="btn btn-sm" disabled={busy} onClick={() => void refresh()}>
+          {busy && <Spinner />}{t('Обновить')}
+        </button>
+      </div>
+      {failed && <ErrorBox text={t('Не удалось получить скин Ely.by. Проверь профиль и повтори попытку.')} />}
+    </section>
   )
 }
 

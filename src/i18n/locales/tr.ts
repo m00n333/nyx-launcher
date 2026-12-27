@@ -270,6 +270,8 @@ export const dict: Record<string, string> = {
   "Скин добавлен в библиотеку": "Cilt kitaplığa eklendi",
   "Плащ добавлен в библиотеку": "Pelerin kütüphaneye eklendi",
   "Удалить «{name}» из библиотеки?": "“{name}” kitaplıktan kaldırılsın mı?",
+  "Скин берётся из профиля Ely.by. После смены скина на сайте нажми «Обновить».": "Görünümün Ely.by profilinden alınır. Sitede değiştirdikten sonra buradan güncelle.",
+  "Не удалось получить скин Ely.by. Проверь профиль и повтори попытку.": "Ely.by görünümü yüklenemedi. Profilini kontrol edip tekrar dene.",
   "Скины": "Kaplamalar",
   "Локальная библиотека скинов и плащей для оффлайн-аккаунтов и игры с модами": "Çevrimdışı hesaplar ve modlu oyun için yerel görünüm ve pelerin kütüphanesi",
   "Загрузить скин": "Görünüm yükle",

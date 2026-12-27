@@ -270,6 +270,8 @@ export const en: Record<string, string> = {
   "Скин добавлен в библиотеку": "Skin added to library",
   "Плащ добавлен в библиотеку": "Cape added to library",
   "Удалить «{name}» из библиотеки?": "Remove “{name}” from the library?",
+  "Скин берётся из профиля Ely.by. После смены скина на сайте нажми «Обновить».": "Your skin comes from your Ely.by profile. Click Update after changing it on the website.",
+  "Не удалось получить скин Ely.by. Проверь профиль и повтори попытку.": "Could not load your Ely.by skin. Check your profile and try again.",
   "Скины": "Skins",
   "Локальная библиотека скинов и плащей для оффлайн-аккаунтов и игры с модами": "Local library of skins and capes for offline accounts and modded play",
   "Загрузить скин": "Upload skin",
