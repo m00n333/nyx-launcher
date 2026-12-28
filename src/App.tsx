@@ -5,6 +5,7 @@ import {
   cancelLaunch,
   errorText,
   frontendReadyCall,
+  onEvent,
   gameExitEvent,
   launchProfile,
   launchProgressEvent,
@@ -140,6 +141,8 @@ export interface AppCtx {
   openContent: (kind?: ContentKind) => void
 }
 
+import type { CrashReport } from './screens/CrashDialog'
+const CrashDialog = lazy(() => import('./screens/CrashDialog'))
 const ContentScreen = lazy(() => import('./screens/ContentScreen').then(m => ({ default: m.ContentScreen })))
 const ModpacksScreen = lazy(() => import('./screens/ModpacksScreen').then(m => ({ default: m.ModpacksScreen })))
 const AccountsScreen = lazy(() => import('./screens/AccountsScreen').then(m => ({ default: m.AccountsScreen })))
@@ -156,6 +159,7 @@ export default function App() {
   const [activeProfile, setActiveProfileState] = useState<string>(localStorage.getItem(PROFILE_KEY) || '')
   const [accounts, setAccounts] = useState<Account[]>([])
   const [activeAccount, setActiveAccountState] = useState<string>('')
+  const [crashes, setCrashes] = useState<CrashReport[]>([])
   const [running, setRunning] = useState<string[]>([])
   const [launch, setLaunch] = useState<LaunchState | null>(null)
   const pendingLaunches = useRef(new Set<string>())
@@ -238,7 +242,6 @@ export default function App() {
   // Initial load: profiles, accounts (core is the source of truth once it has a book).
   useEffect(() => {
     void reloadProfiles()
-    void frontendReadyCall()
     ;(async () => {
       try {
         const book = await accountsLoad()
@@ -278,6 +281,13 @@ export default function App() {
     )).catch(() => {})
   }, [])
 
+  // Launch/exit/visibility events handle idle periods without polling the backend.
+  useEffect(() => {
+    if (!running.length && !launch?.running) return
+    const poll = window.setInterval(() => { if (!document.hidden) refreshRunning() }, 4000)
+    return () => window.clearInterval(poll)
+  }, [running.length, launch?.running, refreshRunning])
+
   // Launch events and running games.
   useEffect(() => {
     const unsubs: Array<() => void> = []
@@ -296,21 +306,28 @@ export default function App() {
       if (!alive) u?.()
       else if (u) unsubs.push(u)
     })
+    // The background process can replay a queued crash immediately on readiness.
+    void onEvent<CrashReport>('game-crash', report => {
+      if (!alive) return
+      setLaunch(prev => prev?.profile === report.profile ? null : prev)
+      setCrashes(prev => [...prev, report])
+      refreshRunning()
+    }).then(unlisten => {
+      if (!alive) return unlisten?.()
+      if (unlisten) unsubs.push(unlisten)
+      return frontendReadyCall()
+    }).catch(() => { if (alive) toast(t('Проверка не удалась'), 'error') })
     const syncFocus = () => {
       document.documentElement.toggleAttribute('data-inactive', !document.hasFocus())
     }
     syncFocus()
     window.addEventListener('focus', syncFocus)
     window.addEventListener('blur', syncFocus)
-    const poll = window.setInterval(() => {
-      if (!document.hidden) refreshRunning()
-    }, 4000)
     const onVisibility = () => { if (!document.hidden) refreshRunning() }
     document.addEventListener('visibilitychange', onVisibility)
     refreshRunning()
     return () => {
       alive = false
-      window.clearInterval(poll)
       window.removeEventListener('focus', syncFocus)
       window.removeEventListener('blur', syncFocus)
       document.documentElement.removeAttribute('data-inactive')
@@ -575,6 +592,9 @@ export default function App() {
           </div>
         </Modal>
       )}
+      {crashes.length > 0 && !welcomeOpen && !launch && <Suspense fallback={<Spinner />}>
+        <CrashDialog report={crashes[0]} close={() => setCrashes(prev => prev.slice(1))} />
+      </Suspense>}
       {welcomeOpen && <WelcomeModal onDone={finishWelcome} />}
       <ToastHost />
     </div>

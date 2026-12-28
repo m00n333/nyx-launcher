@@ -1,5 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
+import { useHome } from './HomeWidgets'
+import { Boost } from './Boost'
 import { useBuildCheck } from './BuildCheck'
 import type { AppCtx } from '../App'
 import {
@@ -60,7 +62,24 @@ function loaderName(id: string): string {
   return id === 'vanilla' ? 'Vanilla' : t(found.label)
 }
 
+// Render only the selected illustration, including live changes in the welcome dialog.
+const Scene = memo(function Scene({ profile }: { profile?: string }) {
+  const root = document.documentElement
+  const [style, setStyle] = useState(root.dataset.uiStyle)
+  useEffect(() => {
+    const observer = new MutationObserver(() => setStyle(root.dataset.uiStyle))
+    observer.observe(root, { attributes: true, attributeFilter: ['data-ui-style'] })
+    return () => observer.disconnect()
+  }, [root])
+  if (style === 'game') return <NightScene />
+  if (style === 'motion') return <OrbitScene profile={profile} />
+  return profile ? <div className="hero-art-stage" aria-hidden="true"><StarScene /></div>
+    : <StarScene className="star-scene-sm" />
+})
+
 export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
+  const home = useHome()
+  const [boosting, setBoosting] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [settingsFor, setSettingsFor] = useState<Profile | null>(null)
   const [logsFor, setLogsFor] = useState<Profile | null>(null)
@@ -92,7 +111,10 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   const selectedRunning = selected ? busyProfiles.has(selected.name) : false
   const selectedLaunching = selected ? ctx.launch?.profile === selected.name && ctx.launch.running : false
 
-  const check = useBuildCheck(selected, selectedRunning || selectedLaunching, !!acc, Object.values(ctx.jobs).some(job => !job.done))
+  const installing = Object.values(ctx.jobs).some(job => !job.done)
+  const check = useBuildCheck(selected, selectedRunning || selectedLaunching, !!acc, installing || boosting)
+  const boost = selected && <Boost profile={selected} busy={boosting} onBusy={setBoosting}
+    disabled={selectedRunning || selectedLaunching || !!check.repairing || installing}/>
 
   const progress = selectedLaunching ? Math.round(Math.max(0, Math.min(100, ctx.launch?.pct ?? 0))) : 0
 
@@ -117,6 +139,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   return (
     <div className="screen builds-screen">
       <PageHead title={t('Сборки')} subtitle={t('Версии Minecraft, загрузчики и установленный контент')}>
+        {ctx.profiles.length > 0 && home.button}
         <button className="btn" onClick={() => setTransfer(true)}><IconFolder size={16} />{t('Перенос сборок')}</button>
         <button className="btn btn-primary" onClick={() => setCreateOpen(true)}>
           <IconPlus size={16} />
@@ -124,7 +147,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
         </button>
       </PageHead>
 
-      {ctx.profiles.length === 0 ? (
+      {!selected ? (
         <section className="first-run">
           <div className="first-run-copy">
             <div className="first-run-kicker mono">{t('Чистый старт')}</div>
@@ -136,14 +159,11 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
             </button>
           </div>
           <div className="first-run-art" aria-hidden="true">
-            <NightScene />
-            <OrbitScene />
-            <StarScene className="star-scene-sm" />
+            <Scene />
           </div>
         </section>
       ) : (
-        <>
-          {selected && (
+        home.render(ctx, selected.name,
             <article className="hero-build">
               <div className="hero-copy">
                 <div className="hero-kicker mono">
@@ -184,7 +204,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
                   <button
                     className={'btn btn-lg hero-play play-cta' + (selectedLaunching ? ' is-launching' : selectedRunning ? ' is-stop' : '')}
                     type="button"
-                    disabled={check.repairing}
+                    disabled={check.repairing || boosting}
                     onClick={onPlay}
                     aria-busy={selectedLaunching}
                     title={selectedLaunching ? t('Подготовка игры') : selectedRunning ? t('Остановить игру') : t('Запустить сборку')}
@@ -244,12 +264,8 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
               </div>
 
               <div className="hero-art">
-                <NightScene />
-                <OrbitScene profile={selected.name} />
+                <Scene profile={selected.name} />
                 <span className="hero-watermark mono" aria-hidden="true">{loaderId(selected)}</span>
-                <div className="hero-art-stage" aria-hidden="true">
-                  <StarScene />
-                </div>
                 <span className="hero-tag mono">
                   {loaderId(selected)}
                   {selected.loader_version ? ` ${selected.loader_version}` : ''} · {selected.version}
@@ -258,6 +274,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
 
               <div className="hero-tools">
                 {check.button}
+                {boost}
                 <button
                   className="tool-btn"
                   onClick={() => void openProfileFolder(selected.name).catch((err) => toast(errorText(err), 'error'))}
@@ -300,9 +317,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
                   {t('Удалить сборку')}
                 </button>
               </div>
-            </article>
-          )}
-
+            </article>,
           <section className="shelf" aria-label={t('Все сборки')}>
             <div className="shelf-head">
               <h2>{t('Все сборки')}</h2>
@@ -352,9 +367,18 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
                 <span className="build-card-meta">Vanilla, Fabric, NeoForge…</span>
               </button>
             </div>
-          </section>
-        </>
+          </section>,
+          <>
+            <button className="btn btn-icon" disabled={ctx.profiles.length < 2} title={t('Предыдущая сборка')} onClick={() => switchBuild(-1)}><IconChevronLeft/></button>
+            <strong>{selected.name}</strong>
+            <button className="btn btn-icon" disabled={ctx.profiles.length < 2} title={t('Следующая сборка')} onClick={() => switchBuild(1)}><IconChevronRight/></button>
+            <button className="btn btn-primary" disabled={check.repairing || boosting || selectedLaunching} onClick={onPlay}>{selectedRunning ? t('Остановить') : t('Играть')}</button>
+            {check.button}{boost}
+            <button className="btn" onClick={() => setSettingsFor(selected)}>{t('Настройки')}</button>
+          </>
+        )
       )}
+      {home.dialog}
 
       {(createOpen || transfer) && (
         <Suspense fallback={<Spinner />}>

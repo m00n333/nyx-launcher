@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Polar Night", "author": "Nyx",
+    "format": "nodra-theme", "version": 1,
+    "appearance": { "skin": "midnight", "uiStyle": "game", "accent": "#99D9FA", "bgColor": "#0B1528", "panelColor": "#17273F", "winter": true, "radius": 16 }
+  },
+  {
+    "name": "Ink & Clay", "author": "Nyx",
+    "format": "nodra-theme", "version": 1,
+    "appearance": { "skin": "terracotta", "uiStyle": "standard", "accent": "#A5422B", "panelColor": "#FFF9EC", "bgColor": "#F3E8D5", "radius": 8, "cards": "list" }
+  },
+  {
+    "name": "After Hours", "author": "Nyx",
+    "format": "nodra-theme", "version": 1,
+    "appearance": { "skin": "graphite", "uiStyle": "motion", "accent": "#B9ED92", "panelColor": "#202720", "bgColor": "#101411", "radius": 12, "sidebar": "compact" }
+  }
+]

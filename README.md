@@ -21,6 +21,18 @@ In **Modpacks → CurseForge**, change the sort order or select **Backup catalog
 
 ![Nyx Launcher builds screen with sample data in the Midnight theme](.github/launcher.webp)
 
+## Revival · 0.2.6
+
+- **Builds → Nyx Boost** immediately installs stable performance mods from Modrinth. Selection uses Minecraft version, loader and a local check for existing mods. Boost collects no hardware specifications. Download services see the IP address and requested files. Availability depends on the mod authors.
+- **Builds → Widgets** lets you reorder or hide sections, add play time, active mod and server counts, and shortcuts. The layout stays on your device.
+- After a crash, Nyx displays the available diagnosis and suggests fixes.
+
+### Share a theme
+
+Go to **Settings → Appearance → Theme gallery → Submit a theme**. Copy the JSON from the text field, open a [theme issue](https://github.com/m00n333/nyx-launcher/issues/new?template=theme.md), add a title and public name, paste the JSON and allow distribution. The shared JSON excludes your personal background. Review the content before posting it publicly.
+
+After review, a maintainer adds the entry to [themes.json](themes.json) with a unique `name`, an `author` and version 1 `nodra-theme` settings. Select **Refresh** to fetch new entries. The last successful catalog is available offline. Browsing and applying themes requires no GitHub account. **Restore appearance** restores the original settings while the dialog is open.
+
 ## Installation
 
 Choose a package from this repository's Releases and verify it against `SHA256SUMS.txt`.

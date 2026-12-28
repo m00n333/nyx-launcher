@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { errorText } from '../api'
 import { t } from '../i18n'
 import { IconCheck, IconDownload, IconRefresh, IconUpload } from '../icons'
@@ -109,7 +109,10 @@ function StylePicker({ value, onChange }: { value: InterfaceStyle; onChange: (st
   )
 }
 
+const Gallery = lazy(() => import('./appearance/Gallery'))
+
 export function AppearanceSection() {
+  const [gallery, setGallery] = useState(false)
   const [a, setA] = useState<Appearance>(() => loadAppearance())
   const [tab, setTab] = useState<WorkshopTab>('base')
   const [busy, setBusy] = useState(false)
@@ -220,12 +223,14 @@ export function AppearanceSection() {
 
   const workshop = (
     <section className="section workshop">
+      {gallery && <Suspense fallback={null}><Gallery current={a} update={update} close={() => setGallery(false)} /></Suspense>}
       <div className="workshop-head">
         <div>
           <h2>{t('Оформление')}</h2>
           <p className="section-hint">{t('Изменения сохраняются автоматически')}</p>
         </div>
         <div className="workshop-actions">
+          <button type="button" className="btn btn-sm" onClick={() => setGallery(true)}>{t('Каталог тем')}</button>
           <button
             type="button"
             className="btn btn-sm"
