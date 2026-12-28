@@ -147,6 +147,7 @@ export const en: Record<string, string> = {
   "Modrinth — {kind}": "Modrinth - {kind}",
   "Поиск по Modrinth…": "Search Modrinth…",
   "Найти": "Search",
+  "Резервный каталог": "Backup catalog",
   "Сортировка": "Sort by",
   "По релевантности": "Relevance",
   "По скачиваниям": "Downloads",

@@ -17,6 +17,8 @@ Create instances, install mods and manage game versions. Nyx has no built-in sto
 - In **0.1.5 “4 N”**, Nyx can fetch Modrinth and CurseForge files in parallel ranges. After an interruption it tries to resume the download and checks the file against the catalog digest when available.
 - Open **Settings → Appearance → Buttons** to customize navigation colors, icons and the Play button's height, corners and fill. Theme exports include these settings.
 
+In **Modpacks → CurseForge**, change the sort order or select **Backup catalog**. Online searches are limited to 10,000 results per query. The backup stores a snapshot of project metadata, not the archives. Installation requires a network connection. Available projects and versions may differ from the website.
+
 ![Nyx Launcher builds screen with sample data in the Midnight theme](.github/launcher.webp)
 
 ## Installation

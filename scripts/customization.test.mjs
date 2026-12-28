@@ -79,3 +79,24 @@ test('winter is opt-in, round-trips and preserves custom colors and backgrounds'
   expect(saved.winter).toBe(true)
   expect(normalizeAppearance({ ...saved, winter: false })).toEqual(original)
 })
+
+test('CurseForge reserve is distinct from live results and preserves page 501', async () => {
+  const original = globalThis.window
+  const calls = []
+  globalThis.window = { __TAURI_INTERNALS__: { invoke: async (_, args) => {
+    calls.push(args)
+    return [[], args.reserve ? 11736 : 10000]
+  } } }
+  try {
+    const page = { sort: 'updated', offset: 10000 }
+    await catalogSearch('CurseForge', '', 'modpack', page)
+    const result = await catalogSearch('CurseForge', '', 'modpack', { ...page, reserve: true })
+    expect(calls).toHaveLength(2)
+    expect(calls[0].reserve).toBeUndefined()
+    expect(calls[1]).toMatchObject({ reserve: true, offset: 10000, sort: 'updated' })
+    expect(result.total_hits).toBe(11736)
+  } finally {
+    if (original === undefined) delete globalThis.window
+    else globalThis.window = original
+  }
+})

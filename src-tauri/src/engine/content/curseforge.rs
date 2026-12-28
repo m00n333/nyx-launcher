@@ -478,7 +478,16 @@ pub async fn cf_search(
     } else {
         page_size.min(50)
     };
-    let index = index.min(10000 - limit);
+    // Never replay the last online page when navigating a larger local snapshot.
+    let reserve_only = kind == "modpack" && index >= 10_000;
+    let limit = if reserve_only {
+        limit
+    } else {
+        limit.min(10_000u32.saturating_sub(index))
+    };
+    if limit == 0 {
+        return Ok((vec![], 10_000));
+    }
     let mut q: Vec<(String, String)> = vec![
         ("gameId".into(), "432".into()),
         ("classId".into(), cf_class_id(&kind).to_string()),
@@ -500,9 +509,30 @@ pub async fn cf_search(
     if lt > 0 && kind == "mod" {
         q.push(("modLoaderType".into(), lt.to_string()));
     }
-    let resp: Value = cf_get("v1/mods/search", &q).await?;
+    let resp = if reserve_only {
+        super::cf_fallback::lookup("v1/mods/search", &q).ok_or_else(unreachable_text)?
+    } else {
+        cf_get("v1/mods/search", &q).await?
+    };
+    Ok(search_results(&resp, index))
+}
+
+pub(crate) fn reserve_modpacks(query: String, index: u32, order: u32) -> (Vec<CfHit>, u64) {
+    let q = [
+        ("classId".into(), "4471".into()),
+        ("searchFilter".into(), query),
+        ("index".into(), index.to_string()),
+        ("sortField".into(), order.to_string()),
+        ("pageSize".into(), "20".into()),
+    ];
+    super::cf_fallback::lookup("v1/mods/search", &q)
+        .map(|r| search_results(&r, index))
+        .unwrap_or_default()
+}
+
+fn search_results(resp: &Value, index: u32) -> (Vec<CfHit>, u64) {
     let mut out = vec![];
-    for m in resp["data"].as_array().cloned().unwrap_or_default() {
+    for m in resp["data"].as_array().into_iter().flatten() {
         out.push(CfHit {
             id: m["id"].as_u64().unwrap_or(0) as u32,
             name: m["name"].as_str().unwrap_or("").to_string(),
@@ -519,9 +549,13 @@ pub async fn cf_search(
     }
     let total = resp["pagination"]["totalCount"]
         .as_u64()
-        .unwrap_or(index as u64 + out.len() as u64)
-        .min(10000);
-    Ok((out, total))
+        .unwrap_or(index as u64 + out.len() as u64);
+    let total = if resp["nyxReserve"] == true {
+        total
+    } else {
+        total.min(10_000)
+    };
+    (out, total)
 }
 
 pub struct CfInstallReq {
@@ -1450,6 +1484,26 @@ pub(crate) async fn cf_projects(ids: &[u32]) -> std::collections::HashMap<u32, V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reserve_pages_keep_their_order_and_report_a_real_last_page() {
+        let (first, total) = reserve_modpacks(String::new(), 0, 6);
+        assert!(total > 10_000);
+        assert_eq!(first.len(), 20);
+        let last = ((total - 1) / 20 * 20) as u32;
+        let (end, count) = reserve_modpacks(String::new(), last, 6);
+        assert_eq!(count, total);
+        assert_eq!(end.len() as u64, total - u64::from(last));
+        assert_ne!(first[0].id, end[0].id);
+        assert!(reserve_modpacks("nyx-unmatched-2d889eb8".into(), 0, 6)
+            .0
+            .is_empty());
+        for order in [3, 11] {
+            let (sorted, n) = reserve_modpacks(String::new(), 0, order);
+            assert_eq!(n, total);
+            assert_ne!(sorted[0].id, first[0].id);
+        }
+    }
 
     #[tokio::test]
     async fn forbidden_catalog_opens_local_results_but_not_for_deleted_files() {

@@ -31,7 +31,9 @@ interface FileInfo { id: number; name: string; game_versions: string[]; loaders:
 const pages = new Map<string, { until: number; value: MrSearchResult }>()
 const searches = new Map<string, Promise<MrSearchResult>>()
 
-export async function catalogSearch(source: Source, ...args: Parameters<typeof mrSearch>): Promise<MrSearchResult> {
+type SearchArgs = [query: string, kind: Parameters<typeof mrSearch>[1], opts?: NonNullable<Parameters<typeof mrSearch>[2]> & { reserve?: boolean }]
+
+export async function catalogSearch(source: Source, ...args: SearchArgs): Promise<MrSearchResult> {
   const id = JSON.stringify([source, ...args])
   const cached = pages.get(id)
   if (cached && cached.until > Date.now()) return cached.value
@@ -51,12 +53,13 @@ export async function catalogSearch(source: Source, ...args: Parameters<typeof m
   return request
 }
 
-async function loadCatalogPage(source: Source, ...args: Parameters<typeof mrSearch>): Promise<MrSearchResult> {
+async function loadCatalogPage(source: Source, ...args: SearchArgs): Promise<MrSearchResult> {
   if (source === 'Modrinth') return mrSearch(...args)
   const [query, kind, opts] = args
   const [hits, total_hits] = await invoke<[Project[], number]>('cf_catalog', {
     query, kind, gameVersion: opts?.gameVersion ?? '', loader: opts?.loader ?? '',
     offset: opts?.offset ?? 0, sort: opts?.sort ?? 'relevance',
+    ...(opts?.reserve && kind === 'modpack' ? { reserve: true } : {}),
   })
   return { total_hits, hits: hits.map(h => ({
     project_id: String(h.id), slug: h.slug, title: h.name, description: h.summary,

@@ -6,7 +6,17 @@ use serde_json::{json, Value};
 use std::sync::OnceLock;
 
 #[derive(Deserialize)]
-struct Project(u32, u64, String, String, u64, Vec<File>);
+struct Project(
+    u32,
+    u64,
+    String,
+    String,
+    u64,
+    Vec<File>,
+    #[serde(default)] String, // thumbnail
+    #[serde(default)] String, // release date
+    #[serde(default)] String, // last update
+);
 #[derive(Deserialize)]
 struct File(u64, String, u64, String, Vec<String>, u32, String);
 
@@ -15,13 +25,28 @@ fn catalog() -> &'static [Project] {
     INDEX.get_or_init(|| serde_json::from_str(include_str!("cf_catalog.json")).unwrap_or_default())
 }
 
+// Decode the larger index only when a modpack lookup actually needs it.
+fn packs() -> &'static [Project] {
+    static PACKS: OnceLock<Vec<Project>> = OnceLock::new();
+    PACKS.get_or_init(|| {
+        let bytes = include_bytes!("cf_packs.json.gz");
+        let decoder = flate2::read::GzDecoder::new(&bytes[..]);
+        serde_json::from_reader(decoder).unwrap_or_default()
+    })
+}
+
 impl Project {
     fn info(&self) -> Value {
         static ICONS: OnceLock<std::collections::HashMap<u64, String>> = OnceLock::new();
         let icons = ICONS.get_or_init(|| {
             serde_json::from_str(include_str!("cf_icons.json")).unwrap_or_default()
         });
-        json!({"logo":{"thumbnailUrl":icons.get(&self.1)},"id":self.1,"classId":self.0,"name":self.2,"slug":self.3,"downloadCount":self.4,
+        let icon = if self.6.is_empty() {
+            icons.get(&self.1)
+        } else {
+            Some(&self.6)
+        };
+        json!({"logo":{"thumbnailUrl":icon},"id":self.1,"classId":self.0,"name":self.2,"slug":self.3,"downloadCount":self.4,
             "summary":"Резервный каталог CurseForge · доступны не все проекты и версии"})
     }
 }
@@ -55,18 +80,27 @@ pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
     if tail == "search" {
         let class = param("classId").parse::<u32>().ok()?;
         let q = param("searchFilter").trim().to_lowercase();
-        let mut rows: Vec<_> = catalog()
+        let index = if class == 4471 { packs() } else { catalog() };
+        let mut rows: Vec<_> = index
             .iter()
             .filter(|p| {
                 p.0 == class
-                    && (p.2.to_lowercase().contains(&q) || p.3.contains(&q))
+                    && (q.is_empty() || p.2.to_lowercase().contains(&q) || p.3.contains(&q))
                     && p.5.iter().any(|f| fits(&f))
             })
             .collect();
         if rows.is_empty() {
             return None;
         }
-        rows.sort_by_key(|p| (p.3 != q, std::cmp::Reverse(p.4)));
+        // The bundled packs are already in download order; keep ties stable between pages.
+        match param("sortField") {
+            "11" if class == 4471 => rows.sort_by(|a, b| b.7.cmp(&a.7)),
+            "3" if class == 4471 => rows.sort_by(|a, b| b.8.cmp(&a.8)),
+            _ if class != 4471 || !q.is_empty() => {
+                rows.sort_by_key(|p| (p.3 != q, std::cmp::Reverse(p.4)))
+            }
+            _ => {}
+        }
         let count = rows.len();
         let offset = param("index").parse().unwrap_or(0);
         let limit = param("pageSize").parse().unwrap_or(20).min(50);
@@ -76,11 +110,14 @@ pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
             .take(limit)
             .map(Project::info)
             .collect();
-        return Some(json!({"data":hits,"pagination":{"totalCount":count}}));
+        return Some(json!({"data":hits,"pagination":{"totalCount":count},"nyxReserve":true}));
     }
     let mut pieces = tail.split('/');
     let id = pieces.next()?.parse::<u64>().ok()?;
-    let p = catalog().iter().find(|p| p.1 == id)?;
+    let p = catalog()
+        .iter()
+        .find(|p| p.1 == id && p.0 != 4471)
+        .or_else(|| packs().iter().find(|p| p.1 == id))?;
     let data = match (pieces.next(), pieces.next(), pieces.next()) {
         (None, None, None) => p.info(),
         (Some("files"), None, None) => {
@@ -107,6 +144,34 @@ mod tests {
                 .starts_with("https://media.forgecdn.net/avatars/"));
         }
     }
+    #[test]
+    fn reserve_modpacks_are_unique_and_reachable_beyond_page_500() {
+        let rows = packs();
+        assert!(rows.len() > 10_000);
+        let mut ids = std::collections::HashSet::new();
+        for p in rows {
+            assert!(p.0 == 4471 && ids.insert(p.1) && !p.5.is_empty());
+            assert!(p
+                .5
+                .iter()
+                .all(|f| f.3.len() == 40 && f.3.bytes().all(|c| c.is_ascii_hexdigit())));
+        }
+        let mut q = vec![
+            ("classId".into(), "4471".into()),
+            ("index".into(), "10000".into()),
+        ];
+        let r = lookup("v1/mods/search", &q).unwrap();
+        assert_eq!(r["pagination"]["totalCount"], rows.len());
+        let project = &rows[10000];
+        assert_eq!(r["data"][0]["id"], project.1);
+        q.pop();
+        q.push(("searchFilter".into(), project.3.clone()));
+        let r = lookup("v1/mods/search", &q).unwrap();
+        assert_eq!(r["data"][0]["id"], project.1);
+        let path = format!("v1/mods/{}/files/{}", project.1, project.5[0].0);
+        assert_eq!(lookup(&path, &[]).unwrap()["data"]["modId"], project.1);
+    }
+
     #[test]
     fn fallback_respects_game_loader_and_page() {
         let mut q = vec![

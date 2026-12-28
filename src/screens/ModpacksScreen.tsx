@@ -1,3 +1,4 @@
+import { CatalogSort } from './CatalogSort'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CatalogIcon, CatalogSwitch, catalogSearch, cfFiles, useCatalogSource } from './CatalogSwitch'
 import type { AppCtx } from '../App'
@@ -23,6 +24,8 @@ interface InstalledPack {
 }
 
 export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
+  const [reserve, setReserve] = useState(false)
+  const [sort, setSort] = useState('downloads')
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<MrHit[] | null>(null)
   const [total, setTotal] = useState(0)
@@ -48,7 +51,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
     setErr('')
     setHits(null)
     try {
-      const res = await catalogSearch(source, q, 'modpack', { sort: 'downloads', offset: nextOffset })
+      const res = await catalogSearch(source, q, 'modpack', { sort, reserve, offset: nextOffset })
       if (my !== seq.current) return
       submittedQuery.current = q
       setHits(res.hits)
@@ -60,7 +63,7 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
         setHits([])
       }
     }
-  }, [source])
+  }, [source, sort, reserve])
 
   useEffect(() => {
     void search(query, 0)
@@ -165,6 +168,8 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
           ++detail.current
           setSelected(null)
           setHits(null)
+          setReserve(false)
+          setSort('downloads')
           setSource(next)
         }} />
         <div className="browser-bar">
@@ -179,6 +184,13 @@ export function ModpacksScreen({ ctx }: { ctx: AppCtx }) {
             />
           </div>
           <button className="btn btn-primary" onClick={() => void search(query, 0)}>{t('Найти')}</button>
+          {source === 'CurseForge' && <>
+            <CatalogSort source={source} value={sort} change={setSort} />
+            <label className="check">
+              <input type="checkbox" checked={reserve} onChange={e => setReserve(e.target.checked)} />
+              {t('Резервный каталог')}
+            </label>
+          </>}
         </div>
         <ErrorBox text={err} />
         <div className="modrinth-layout">

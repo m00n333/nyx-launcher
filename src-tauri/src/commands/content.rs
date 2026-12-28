@@ -165,6 +165,7 @@ pub async fn cf_catalog(
     loader: String,
     offset: u32,
     sort: String,
+    reserve: Option<bool>,
 ) -> Result<(Vec<engine::CfHit>, u64), String> {
     let order = match sort.as_str() {
         "downloads" => 6,
@@ -173,6 +174,9 @@ pub async fn cf_catalog(
         _ if query.is_empty() => 2,
         _ => 1,
     };
+    if reserve == Some(true) && kind == "modpack" {
+        return Ok(engine::reserve_modpacks(query, offset, order));
+    }
     engine::cf_search(query, kind, game_version, loader, offset, 20, order).await
 }
 

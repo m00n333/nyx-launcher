@@ -10,11 +10,9 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// Prism Launcher public client ID for Microsoft sign-in. The requests go
-/// directly to Microsoft. NYX_MS_CLIENT_ID overrides this registration.
-const PUBLIC_MS_CLIENT_ID: &str = "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb";
-// Public registration for Nyx. Opt in for testing until Minecraft Services
-// approves it. A client ID is public and never acts as a client secret.
+// Keep the Prism registration and loopback address until Nyx has Minecraft API access.
+const PRISM_CLIENT_ID: &str = "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb";
+// Public Entra application registration. No secret is needed for desktop PKCE.
 const NYX_CLIENT_ID: &str = "6e068304-87c0-45b3-abfa-7907d28f23dd";
 
 fn configured_client(value: &str) -> String {
@@ -47,7 +45,7 @@ pub(crate) fn ms_client_id() -> Result<String, String> {
             return Ok(configured_client(v));
         }
     }
-    Ok(PUBLIC_MS_CLIENT_ID.to_string())
+    Ok(PRISM_CLIENT_ID.to_string())
 }
 
 struct BrowserFlow {
@@ -74,9 +72,8 @@ fn code_challenge(verifier: &str) -> String {
 }
 
 // Entra's desktop platform registers http://localhost without a fixed port.
-// Preserve the IP-literal redirect of the existing Prism registration.
 fn browser_redirect(client_id: &str, port: u16) -> String {
-    let host = if client_id.eq_ignore_ascii_case(PUBLIC_MS_CLIENT_ID) {
+    let host = if client_id.eq_ignore_ascii_case(PRISM_CLIENT_ID) {
         "127.0.0.1"
     } else {
         "localhost"
@@ -208,8 +205,8 @@ async fn serve_callback(listener: tokio::net::TcpListener, state: String) {
             respond(
                 &mut stream,
                 200,
-                "Вход выполнен",
-                "Можно закрыть эту вкладку и вернуться в Nyx Launcher.",
+                "Ответ Microsoft получен",
+                "Вернитесь в Nyx Launcher. Лаунчер проверит доступ к Minecraft.",
             )
             .await;
         } else {
@@ -470,6 +467,9 @@ pub(crate) async fn xbox_chain(ms_token: &str) -> Result<Value, String> {
                 mc_status
             ))
         }
+        None if mc_status == 403 && ms_client_id()?.eq_ignore_ascii_case(NYX_CLIENT_ID) => {
+            return Err("Minecraft отказал Nyx Launcher в доступе (HTTP 403). Проверьте доступ приложения к Minecraft Java API.".into())
+        }
         None => return Err(format!("Minecraft отказал во входе (HTTP {})", mc_status)),
     };
     // surfaced so callers can tell a live token from an expired one before
@@ -664,6 +664,26 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    #[tokio::test]
+    async fn default_sign_in_preserves_prism_registration() {
+        let start = ms_device_start().await.unwrap();
+        let uri = url::Url::parse(start["verification_uri"].as_str().unwrap()).unwrap();
+        let pairs = uri.query_pairs().collect::<HashMap<_, _>>();
+        assert_eq!(uri.host_str(), Some("login.microsoftonline.com"));
+        assert_eq!(pairs["client_id"], ms_client_id().unwrap());
+        if ["NYX_MS_CLIENT_ID", "ADEQUATE_MS_CLIENT_ID"]
+            .iter()
+            .all(|n| std::env::var(n).unwrap_or_default().trim().is_empty())
+            && option_env!("NYX_MS_CLIENT_ID").is_none()
+            && option_env!("ADEQUATE_MS_CLIENT_ID").is_none()
+        {
+            assert_eq!(pairs["client_id"], PRISM_CLIENT_ID);
+            assert!(pairs["redirect_uri"].starts_with("http://127.0.0.1:"));
+        }
+        assert_eq!(pairs["code_challenge_method"], "S256");
+        assert!(!pairs.contains_key("client_secret"));
+    }
+
     #[test]
     fn redirect_uses_the_registered_desktop_host_and_ephemeral_port() {
         assert_eq!(
@@ -671,7 +691,7 @@ mod tests {
             "http://localhost:47123/"
         );
         assert_eq!(
-            browser_redirect(PUBLIC_MS_CLIENT_ID, 49100),
+            browser_redirect(PRISM_CLIENT_ID, 49100),
             "http://127.0.0.1:49100/"
         );
     }
@@ -703,6 +723,7 @@ mod tests {
         let mut reply = Vec::new();
         stream.read_to_end(&mut reply).await.unwrap();
         assert!(String::from_utf8_lossy(&reply).contains("200 OK"));
+        assert!(String::from_utf8_lossy(&reply).contains("Ответ Microsoft получен"));
         let flows = browser_flows().lock().unwrap();
         let code = flows.get(state).unwrap().code.as_ref().unwrap();
         assert_eq!(code.as_ref().unwrap(), "the-code");
