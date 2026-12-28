@@ -521,6 +521,7 @@ pub fn run() {
             commands::content::list_versions_typed,
             commands::content::pause_install,
             commands::content::pick_content_files,
+            commands::content::check_build,
             commands::content::scan_content,
             commands::content::set_content_version,
             commands::content::toggle_content,

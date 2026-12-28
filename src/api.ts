@@ -247,6 +247,15 @@ export interface ContentScan {
   items: ModFile[]
 }
 
+export interface BuildCheck {
+  checked: number
+  issues: { kind: 'missing' | 'disabled' | 'game' | 'version' | 'loader' | 'conflict', title: string, need: string, file: string }[]
+  installed: string[]
+  locked: boolean
+}
+export const checkBuild = (profile: string, repair = false) =>
+  invoke<BuildCheck>('check_build', { profile, repair })
+
 export const scanContent = (profile: string, kind: ContentKind) =>
   invoke<ContentScan>('scan_content', { profile, kind })
 export const listContent = (profile: string, kind: ContentKind) =>

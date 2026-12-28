@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
+import { useBuildCheck } from './BuildCheck'
 import type { AppCtx } from '../App'
 import {
   deleteProfile,
@@ -91,6 +92,8 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   const selectedRunning = selected ? busyProfiles.has(selected.name) : false
   const selectedLaunching = selected ? ctx.launch?.profile === selected.name && ctx.launch.running : false
 
+  const check = useBuildCheck(selected, selectedRunning || selectedLaunching, !!acc, Object.values(ctx.jobs).some(job => !job.done))
+
   const progress = selectedLaunching ? Math.round(Math.max(0, Math.min(100, ctx.launch?.pct ?? 0))) : 0
 
   const onPlay = () => {
@@ -181,6 +184,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
                   <button
                     className={'btn btn-lg hero-play play-cta' + (selectedLaunching ? ' is-launching' : selectedRunning ? ' is-stop' : '')}
                     type="button"
+                    disabled={check.repairing}
                     onClick={onPlay}
                     aria-busy={selectedLaunching}
                     title={selectedLaunching ? t('Подготовка игры') : selectedRunning ? t('Остановить игру') : t('Запустить сборку')}
@@ -228,12 +232,12 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
                   <div className="hero-fact">
                     <dt className="mono">{t('Статус')}</dt>
                     <dd>
-                      <span className={`status-dot${selectedRunning ? ' on' : ''}`} aria-hidden="true" />
+                      <span className={`status-dot${selectedRunning || check.ready ? ' on' : check.problem ? ' check-warning' : ''}`} aria-hidden="true" />
                       {selectedLaunching
                         ? t('запуск…')
                         : selectedRunning
                           ? t('игра запущена')
-                          : acc ? t('готова к запуску') : t('Нужен аккаунт')}
+                          : check.status}
                     </dd>
                   </div>
                 </dl>
@@ -253,6 +257,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
               </div>
 
               <div className="hero-tools">
+                {check.button}
                 <button
                   className="tool-btn"
                   onClick={() => void openProfileFolder(selected.name).catch((err) => toast(errorText(err), 'error'))}
@@ -366,6 +371,7 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
           onClose={() => setSettingsFor(null)}
         />
       )}
+      {check.dialog}
       {logsFor && <LogsModal profile={logsFor} onClose={() => setLogsFor(null)} />}
       {renameFor && <RenameModal ctx={ctx} profile={renameFor} onClose={() => setRenameFor(null)} />}
     </div>

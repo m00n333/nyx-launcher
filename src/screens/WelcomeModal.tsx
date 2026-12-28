@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import { errorText } from '../api'
 import { SKINS, applyAppearance, loadAppearance, saveAppearance, withSkinPreset, type Appearance, type SkinId } from '../appearance'
-import { LOCALES, setLocale, t, useLocale, type Locale } from '../i18n'
+import { t } from '../i18n'
+import { LanguagePicker, useLanguagePicker } from './LanguageSection'
 import { IconCheck, IconChevronLeft, IconChevronRight, NyxMark } from '../icons'
-import { Spinner, toast } from '../ui'
+import { toast } from '../ui'
 
 const SKIN_BLURBS: Record<SkinId, string> = {
   paper: 'Тёплая бумага и чернильная навигация',
@@ -17,21 +18,10 @@ const SKIN_BLURBS: Record<SkinId, string> = {
 type Step = 'language' | 'design'
 
 export function WelcomeModal({ onDone }: { onDone: () => void }) {
-  const locale = useLocale()
+  const picker = useLanguagePicker()
   const [step, setStep] = useState<Step>('language')
-  const [pending, setPending] = useState<Locale | null>(null)
   const original = useRef<Appearance>(loadAppearance())
   const [chosen, setChosen] = useState<SkinId | null>(null)
-
-  const pickLocale = async (id: Locale) => {
-    if (id === locale || pending) return
-    setPending(id)
-    try {
-      await setLocale(id)
-    } finally {
-      setPending(null)
-    }
-  }
 
   const pickSkin = (skin: SkinId) => {
     setChosen(skin)
@@ -92,28 +82,7 @@ export function WelcomeModal({ onDone }: { onDone: () => void }) {
                 {t('На нём будет говорить лаунчер: меню, настройки, подсказки и сообщения. Язык всегда можно сменить в настройках.')}
               </p>
             </div>
-            <div className="welcome-locales" role="radiogroup" aria-label={t('Язык интерфейса')}>
-              {LOCALES.map((l) => {
-                const selected = l.id === locale
-                return (
-                  <button
-                    key={l.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className={`welcome-locale${selected ? ' selected' : ''}`}
-                    disabled={pending !== null}
-                    onClick={() => void pickLocale(l.id)}
-                  >
-                    <span className="welcome-locale-code mono">{l.code}</span>
-                    <span className="welcome-locale-name">{l.label}</span>
-                    <span className="welcome-locale-check" aria-hidden="true">
-                      {selected && (pending === l.id ? <Spinner /> : <IconCheck size={14} />)}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+            <LanguagePicker picker={picker} welcome />
           </div>
         ) : (
           <div className="welcome-body">
@@ -164,7 +133,7 @@ export function WelcomeModal({ onDone }: { onDone: () => void }) {
           {step === 'language' ? (
             <>
               <span className="welcome-foot-note">{t('Язык применяется сразу')}</span>
-              <button type="button" className="btn btn-primary welcome-next" disabled={pending !== null} onClick={() => setStep('design')}>
+              <button type="button" className="btn btn-primary welcome-next" disabled={picker.pending !== null} onClick={() => setStep('design')}>
                 {t('Далее')}
                 <IconChevronRight size={16} />
               </button>

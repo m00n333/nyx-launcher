@@ -36,6 +36,11 @@ pub fn list_content(profile: String, kind: String) -> Vec<engine::ModFile> {
 }
 
 #[tauri::command]
+pub async fn check_build(profile: String, repair: bool) -> Result<engine::BuildCheck, String> {
+    engine::check_build(&profile, repair).await
+}
+
+#[tauri::command]
 pub async fn scan_content(profile: String, kind: String) -> Result<engine::ScanResult, String> {
     engine::scan_content(profile, kind).await
 }

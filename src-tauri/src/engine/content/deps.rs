@@ -2257,6 +2257,29 @@ fn connector_aliases(locals: &mut [LocalMeta], config: &Value) {
     }
 }
 
+mod readiness;
+pub use readiness::{check_build, BuildCheck};
+
+async fn active_mods(profile: &str, bridge: bool) -> Result<Vec<LocalMeta>, String> {
+    let name = profile.to_owned();
+    let enabled = enabled_mod_files(profile);
+    let mut locals: Vec<LocalMeta> =
+        tauri::async_runtime::spawn_blocking(move || scan_local_meta(&name, "mod", false))
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .filter(|m| enabled.contains(&m.file_name))
+            .collect();
+    if bridge {
+        let config = std::fs::read(profile_dir(profile).join("config/connector.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or(Value::Null);
+        connector_aliases(&mut locals, &config);
+    }
+    Ok(locals)
+}
+
 /// The build's enabled mods and what they require that nothing answers for. None for a build that
 /// loads no mods.
 async fn launch_requirements(profile: &str) -> Option<LaunchReqs> {
@@ -2274,19 +2297,7 @@ async fn launch_requirements(profile: &str) -> Option<LaunchReqs> {
     let runs: Vec<String> = std::iter::once(ctx.loader_id.clone())
         .chain(ctx.bridge.iter().cloned())
         .collect();
-    let enabled = enabled_mod_files(profile);
-    let mut locals: Vec<LocalMeta> = scan_mods(profile)
-        .await
-        .into_iter()
-        .filter(|m| enabled.contains(&m.file_name))
-        .collect();
-    if !ctx.bridge.is_empty() {
-        let config = std::fs::read(profile_dir(profile).join("config/connector.json"))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or(Value::Null);
-        connector_aliases(&mut locals, &config);
-    }
+    let locals = active_mods(profile, !ctx.bridge.is_empty()).await.ok()?;
     let missing = launch_missing(&locals, &runs, &ctx.loader_id, loader_version.as_deref());
     let files = locals
         .iter()
