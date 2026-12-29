@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test'
 import { boostPlan, boostRelease, boost } from '../src/screens/Boost'
 import { normalizeHome } from '../src/screens/HomeWidgets'
-import { publicTheme, readGallery } from '../src/screens/appearance/Gallery'
-import { DEFAULT_APPEARANCE } from '../src/appearance'
+import { readGallery } from '../src/screens/appearance/Gallery'
 import bundled from '../themes.json'
 
 test('Boost respects the loader and skips disabled mods and conflicting renderers', () => {
@@ -54,19 +53,15 @@ test('Boost respects author locks and does not send local profile data to Modrin
 
 test('Home preserves order and visibility and repairs damaged layout data', () => {
   const home = normalizeHome([{id:'mods',visible:true},{id:'mods'},{id:'bogus'},null,{id:'play',visible:false}])
-  expect(home.length).toBe(6)
-  expect(home[0].id).toBe('mods')
-  expect(home[1].visible).toBe(false)
+  expect(home.length).toBe(9)
+  expect(home.filter(row => row.visible)[0].id).toBe('mods')
+  expect(home.find(row => row.id === 'play').visible).toBe(false)
   expect(normalizeHome(home)).toEqual(home)
   expect(normalizeHome(null).filter(r => r.visible).map(r => r.id)).toEqual(['play','shelf'])
 })
 
-test('The gallery strips images and paths, limits entries and validates theme format', () => {
+test('The offline gallery validates its bundled themes and rejects remote images', () => {
   expect(readGallery(bundled)).toHaveLength(3)
-  const exported = publicTheme({...DEFAULT_APPEARANCE, bgMode:'image', image:'data:image/png;base64,AAAA', path:'/private'})
-  expect(exported).not.toContain('/private')
-  expect(exported).not.toContain('base64')
-  expect(JSON.parse(exported).appearance.bgMode).toBe('none')
   for (const bad of [[], [null], Array(201).fill(bundled[0]), [bundled[0], bundled[0]], [{...bundled[0],version:99}],
     [{...bundled[0],appearance:{image:'https://example.org'}}]]) expect(() => readGallery(bad)).toThrow()
 })

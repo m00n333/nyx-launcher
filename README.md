@@ -27,11 +27,15 @@ In **Modpacks → CurseForge**, change the sort order or select **Backup catalog
 - **Builds → Widgets** lets you reorder or hide sections, add play time, active mod and server counts, and shortcuts. The layout stays on your device.
 - After a crash, Nyx displays the available diagnosis and suggests fixes.
 
-### Share a theme
+## Widgets · 0.2.7
 
-Go to **Settings → Appearance → Theme gallery → Submit a theme**. Copy the JSON from the text field, open a [theme issue](https://github.com/m00n333/nyx-launcher/issues/new?template=theme.md), add a title and public name, paste the JSON and allow distribution. The shared JSON excludes your personal background. Review the content before posting it publicly.
+Open **Builds → Widgets** and enable the clock, photo or calendar. Select a name to edit its settings. Drag the circular handles and save the layout. On the home screen, hover over a widget to reveal its handles. Resizing here saves immediately. You can also focus a handle with Tab and use the arrow keys.
 
-After review, a maintainer adds the entry to [themes.json](themes.json) with a unique `name`, an `author` and version 1 `nodra-theme` settings. Select **Refresh** to fetch new entries. The last successful catalog is available offline. Browsing and applying themes requires no GitHub account. **Restore appearance** restores the original settings while the dialog is open.
+- **Clock** offers Nyx, Material You, Stretch and Mono, with adjustable colors, date and digit weight. The clock and calendar default to UTC. Choose a city or a fixed UTC offset for each. Neither widget looks up your system time zone.
+- **Photo** stores a smaller copy on the device. Adjust the crop and corner radius from a square to a circle.
+- **Calendar** highlights today in the selected time zone.
+
+Theme sharing is temporarily disabled. Built-in themes and local JSON import and export remain available.
 
 ## Installation
 

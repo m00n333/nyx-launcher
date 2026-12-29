@@ -582,7 +582,7 @@ export function applyAppearance(input: Appearance): void {
 
 // ---------------------------------------------------------------- image upload
 
-export async function compressImageFile(file: File): Promise<string> {
+export async function compressImageFile(file: File, maxSide = 1920): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error(t('Выбери файл изображения: PNG, JPG или WebP'))
   }
@@ -597,7 +597,6 @@ export async function compressImageFile(file: File): Promise<string> {
     })
     const srcW = img.naturalWidth || 1
     const srcH = img.naturalHeight || 1
-    const maxSide = 1920
     let scale = Math.min(1, maxSide / Math.max(srcW, srcH))
     let quality = 0.82
     for (let attempt = 0; attempt < 7; attempt++) {
