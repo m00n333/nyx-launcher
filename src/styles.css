@@ -7394,3 +7394,27 @@ button.widget-stat:hover { border-color: var(--accent); }
 .gallery-byline { margin-block: 8px; }
 .build-check ol { padding-inline-start: 22px; }
 @media (max-width: 740px) { .widget-half { flex-basis: 100%; } }
+
+/* The home board keeps its flow positions as anchors while the user moves a widget. */
+.widget-grid { position: relative; isolation: isolate; }
+.widget-grid > [data-widget] { position: relative; max-width: 100%; }
+.tile-slot { flex: none; width: max-content; }
+.tile-slot .tile-face, .widget-grab { touch-action: none; cursor: grab; user-select: none; }
+.widget-grid > .is-moving { will-change: transform; }
+.widget-grid .is-moving :is(.tile-face, .widget-grab) { cursor: grabbing; }
+.widget-grab {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: -10px;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 22px;
+  border-radius: 8px;
+  color: var(--text-2);
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+}
+[data-widget]:not(:hover,:focus-within,.is-moving) > .widget-grab { opacity: 0; }

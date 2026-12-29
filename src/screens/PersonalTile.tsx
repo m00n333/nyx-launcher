@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
+import { memo, useId, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
 import { accentInk } from '../appearance'
 import { getLocale, t } from '../i18n'
 import { IconPencil, IconPlus } from '../icons'
@@ -62,6 +62,7 @@ function Month({date, locale}: {date: Date, locale: string}) {
 }
 
 const TimeTile = memo(function TimeTile({id, options, locale}: {id: Tile, options: Options, locale: string}) {
+  const glassId = useId()
   const now = useSyncExternalStore(subscribe, minuteNow)
   const { hour, minute, date } = useMemo(() => clockParts(now * 60000, options.zone), [now, options.zone])
   if (id === 'calendar') return <Month date={date} locale={locale}/>
@@ -74,8 +75,15 @@ const TimeTile = memo(function TimeTile({id, options, locale}: {id: Tile, option
         <path d="M70 81A39 39 0 1 1 46 11A42 42 0 0 0 70 81Z"/>
         <path d="M67 16Q68 33 83 34Q68 35 67 52Q66 35 51 34Q66 33 67 16M87 7L89 13L95 15L89 17L87 23L85 17L79 15L85 13Z"/>
       </svg>}
-      <svg className="clock-numbers" viewBox="0 0 310 96" preserveAspectRatio={face === 'Stretch' ? 'none' : 'xMidYMid meet'} aria-hidden="true">
-        <text x="155" y="85" fill="currentColor" fontWeight={options.weight} textAnchor="middle" fontSize="112">{text}</text>
+      <svg className="clock-numbers" viewBox="0 0 310 96" preserveAspectRatio={face === 'Stretch' || face === 'Glass' ? 'none' : 'xMidYMid meet'} aria-hidden="true">
+        {face === 'Glass' && <defs>
+          <linearGradient id={glassId} x1="0" x2="0" y1="0" y2="1">
+            <stop stopColor="currentColor"/>
+            <stop offset=".54" stopColor="currentColor" stopOpacity=".56"/>
+            <stop offset="1" stopColor="currentColor" stopOpacity=".85"/>
+          </linearGradient>
+        </defs>}
+        <text x="155" y="85" fill={face === 'Glass' ? 'url(#' + glassId + ')' : 'currentColor'} fontWeight={options.weight} textAnchor="middle" fontSize="112">{text}</text>
       </svg>
     </>}
     {caption && <span>{caption}</span>}
@@ -83,7 +91,7 @@ const TimeTile = memo(function TimeTile({id, options, locale}: {id: Tile, option
 })
 
 const edges = ['nw','n','ne','e','se','s','sw','w']
-type Props = {id: Tile, options: Options, edit?: () => void, change: (next: Options) => void}
+type Props = {id: Tile, options: Options, edit?: () => void, change: (next: Options, shift?: {x:number,y:number}) => void}
 
 export default function PersonalTile({id, options, change, edit}: Props) {
   const drag = useRef<{id: number, start: Size, x: number, y: number, edge: string, last: Size} | null>(null)
@@ -113,14 +121,23 @@ export default function PersonalTile({id, options, change, edit}: Props) {
     if (!d || d.id !== e.pointerId) return
     drag.current = null
     setLive(null)
-    if (e.type === 'pointerup' && d.start !== d.last) change({...options, ...d.last})
+    if (e.type !== 'pointerup' || d.start === d.last) return
+    const slot = e.currentTarget.closest<HTMLElement>('[data-widget]')
+    const area = slot?.parentElement?.getBoundingClientRect()
+    const initial = slot?.getBoundingClientRect()
+    const shift = initial && area && /[wn]/.test(d.edge) ? {
+      x: initial.left - area.left + (d.edge.includes('w') ? d.start.width - d.last.width : 0),
+      y: initial.top - area.top + (d.edge.includes('n') ? d.start.height - d.last.height : 0),
+    } : undefined
+    change({...options, ...d.last}, shift)
   }
   const d = drag.current
   const style = {
     left: edit && d?.edge.includes('w') ? d.start.width - size.width : undefined,
     top: edit && d?.edge.includes('n') ? d.start.height - size.height : undefined,
     width:size.width, height:photo ? undefined : size.height, aspectRatio:photo ? '1' : undefined,
-    '--tile-bg':options.background || 'var(--surface)', '--tile-ink':options.ink || (options.background ? accentInk(options.background) : 'var(--text)'),
+    '--glass-alpha':options.opacity / 100,
+    '--tile-bg':id === 'clock' ? 'transparent' : options.background || 'var(--surface)', '--tile-ink':options.ink || (options.background ? accentInk(options.background) : 'var(--text)'),
     '--tile-highlight':options.ink || (options.background ? accentInk(options.background) : 'var(--accent-text-strong)'),
   }
   return <div className={'nyx-tile' + (edit ? ' on-home' : ' in-studio') + (live ? ' dragging' : '')} style={style}>

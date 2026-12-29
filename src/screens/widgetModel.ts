@@ -1,9 +1,9 @@
 export const tiles = ['clock', 'photo', 'calendar'] as const
 export type Tile = typeof tiles[number]
-export const faces = ['Nyx', 'Material You', 'Stretch', 'Mono'] as const
+export const faces = ['Nyx', 'Material You', 'Stretch', 'Glass', 'Mono'] as const
 export type Options = {
   width: number, height: number, zone: string, face: typeof faces[number],
-  date: boolean, ink: string, background: string, weight: number,
+  opacity: number, date: boolean, ink: string, background: string, weight: number,
   image: string, radius: number, focus: number
 }
 export type Size = Pick<Options, 'width' | 'height'>
@@ -46,7 +46,8 @@ export function optionsFor(id: Tile, raw: Partial<Options> = {}): Options {
     ...sizeFor(id, number(raw.width, id === 'clock' ? 340 : 248), number(raw.height, 248)),
     zone: zoneName(typeof raw.zone === 'string' ? raw.zone : 'UTC'),
     face: raw.face && faces.includes(raw.face) ? raw.face : 'Nyx',
-    date: raw.date !== false, ink: hex(raw.ink), background: hex(raw.background),
+    opacity: clamp(number(raw.opacity, 65), 15, 95),
+    date: raw.date !== false, ink: hex(raw.ink), background: id === 'clock' ? '' : hex(raw.background),
     weight: clamp(number(raw.weight, 600), 300, 900),
     image: id === 'photo' && typeof raw.image === 'string' && raw.image.length <= 1_600_000
       && /^data:image\/(?:webp|jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(raw.image) ? raw.image : '',

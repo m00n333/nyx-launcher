@@ -1,4 +1,7 @@
 export const dict: Record<string, string> = {
+  "Сбросить позиции": "Pozíciók visszaállítása",
+  "Прозрачность": "Átlátszóság",
+  "Переместить": "Áthelyezés",
   "Часы": "Óra",
   "Фото": "Fénykép",
   "Календарь": "Naptár",

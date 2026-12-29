@@ -1,4 +1,7 @@
 export const dict: Record<string, string> = {
+  "Сбросить позиции": "Lähtesta asukohad",
+  "Прозрачность": "Läbipaistvus",
+  "Переместить": "Teisalda",
   "Часы": "Kell",
   "Фото": "Foto",
   "Календарь": "Kalender",

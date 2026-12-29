@@ -4,36 +4,42 @@ import { getPlaytime, listContent, listServers } from '../api'
 import { t } from '../i18n'
 import { IconSettings } from '../icons'
 import { Spinner, toast } from '../ui'
-import { isTile, optionsFor, tiles, type Options, type Tile } from './widgetModel'
+import { WidgetBoard, Grab, rowKey, position, place, type Point } from './WidgetBoard'
+import { isTile, optionsFor, tiles, type Options } from './widgetModel'
 
 const Studio = lazy(() => import('./WidgetStudio'))
 const PersonalTile = lazy(() => import('./PersonalTile'))
 
 const ids = [...tiles, 'play', 'shelf', 'time', 'mods', 'servers', 'links'] as const
 type Widget = typeof ids[number]
-export type Row = { id: Widget, visible: boolean, wide: boolean, options?: Options }
+export type Row = { id: Widget, key?: string, point?: Point, visible: boolean, wide: boolean, options?: Options }
 const storage = 'adequate.home.v1'
 export const full = (id: Widget) => id === 'play' || id === 'shelf'
 export function normalizeHome(raw: unknown): Row[] {
   const result: Row[] = []
   if (Array.isArray(raw)) {
     for (const item of raw) {
-      if (!ids.includes(item?.id) || result.some(row => row.id === item.id)) continue
-      result.push({ id: item.id, visible: item.visible === true, wide: full(item.id) || item.wide === true })
+      if (!ids.includes(item?.id)) continue
+      const extra = (item.id === 'photo' || item.id === 'clock') && typeof item.key === 'string'
+        && new RegExp('^' + item.id + '-[1-9][0-9]{0,5}$').test(item.key)
+      const key = extra ? item.key : item.id
+      if (result.some(row => rowKey(row) === key)) continue
+      const row: Row = {id:item.id, visible:item.visible === true, wide:full(item.id) || item.wide === true}
+      if (extra) row.key = key
+      if (isTile(item.id)) row.options = optionsFor(item.id, item.options || {})
+      if (item.point) row.point = position(item.point)
+      result.push(row)
     }
   }
   for (const id of ids) {
-    if (!result.some(row => row.id === id)) result.push({ id, visible: full(id), wide: full(id) || id === 'links' })
+    if (!result.some(row => rowKey(row) === id)) result.push({ id, visible: full(id), wide: full(id) || id === 'links',
+      ...(isTile(id) ? {options:optionsFor(id)} : {}) })
   }
   // Existing layouts keep their order. New widgets appear above the saved rows when enabled.
   if (Array.isArray(raw) && !raw.some(item => isTile(item?.id))) {
     result.sort((a, b) => Number(isTile(b.id)) - Number(isTile(a.id)))
   }
-  return result.map(row => {
-    if (!isTile(row.id)) return row
-    const saved = Array.isArray(raw) && raw.find(item => item?.id === row.id)
-    return { ...row, options: optionsFor(row.id, saved?.options || {}) }
-  })
+  return result
 }
 function load() {
   try { return normalizeHome(JSON.parse(localStorage.getItem(storage) || 'null')) }
@@ -42,7 +48,7 @@ function load() {
 
 export function useHome() {
   const [rows, setRows] = useState(load)
-  const [editing, setEditing] = useState<Tile | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
   function save(draft: Row[]) {
     try {
       localStorage.setItem(storage, JSON.stringify(draft))
@@ -58,13 +64,22 @@ export function useHome() {
     <Studio rows={rows} initial={editing} labels={labels} save={save} close={() => setEditing(null)} />
   </Suspense>
   function render(ctx: AppCtx, name: string, play: ReactNode, shelf: ReactNode, compact: ReactNode) {
-    return <div className="widget-grid">
+    return <WidgetBoard rows={rows} save={save}>
       {!rows.some(r => r.id === 'play' && r.visible) && <div className="widget-compact">{compact}</div>}
-      {rows.filter(r => r.visible).map(({ id, wide, options }) => isTile(id) ?
-        <Suspense key={id} fallback={<Spinner />}>
-          <PersonalTile id={id} options={options!} edit={() => setEditing(id)}
-            change={next => save(rows.map(row => row.id === id ? {...row, options: next} : row))} />
-        </Suspense> : <div key={id} className={wide ? 'widget-wide' : 'widget-half'}>
+      {rows.filter(r => r.visible).map(row => {
+        const {id,wide,options} = row
+        const key = rowKey(row)
+        return isTile(id) ?
+        <div key={key} className="tile-slot" data-widget={key}>
+          <Suspense fallback={<Spinner />}>
+            <PersonalTile id={id} options={options!} edit={() => setEditing(key)}
+              change={(next, shift) => {
+                const updated = rows.map(r => rowKey(r) === key ? {...r, options:next} : r)
+                save(shift ? place(updated,key,shift.x,shift.y) : updated)
+              }} />
+          </Suspense>
+        </div> : <div key={key} data-widget={key} className={wide ? 'widget-wide' : 'widget-half'}>
+        <Grab label={labels[id]}/>
         {id === 'play' ? play : id === 'shelf' ? shelf : id === 'links' ?
           <div className="widget-links">
             <button className="btn" onClick={() => ctx.openContent()}>{t('Контент')}</button>
@@ -74,8 +89,8 @@ export function useHome() {
           </div> :
           <Stat key={JSON.stringify([name, ctx.running.includes(name), Object.values(ctx.jobs).some(j => !j.done)])}
             id={id} label={labels[id]} name={name} ctx={ctx} />}
-      </div>)}
-    </div>
+      </div>})}
+    </WidgetBoard>
   }
   return { button, dialog, render }
 }

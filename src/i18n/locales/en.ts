@@ -1,4 +1,7 @@
 export const en: Record<string, string> = {
+  "Сбросить позиции": "Reset positions",
+  "Прозрачность": "Transparency",
+  "Переместить": "Move",
   "Часы": "Clock",
   "Фото": "Photo",
   "Календарь": "Calendar",

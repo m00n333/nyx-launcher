@@ -49,3 +49,40 @@ test('corrupted settings cannot inject remote images or CSS', () => {
   expect(optionsFor('clock',{face:'invalid',weight:NaN}).face).toBe('Nyx')
   expect(optionsFor('photo',{image:'data:image/webp;base64,AAAA'}).image).toBeTruthy()
 })
+
+import { findZones } from '../src/screens/ZonePicker'
+import { place, position, rowKey } from '../src/screens/WidgetBoard'
+
+test('multiple photos and clocks survive reload without duplicating unrelated widgets', () => {
+  const saved = normalizeHome([
+    {id:'clock',visible:true,options:{background:'#112233',zone:'Asia/Tokyo'}},
+    {id:'clock',key:'clock-2',visible:true,options:{face:'Glass',opacity:45,zone:'Europe/Moscow'}},
+    {id:'clock',key:'clock-2'}, {id:'photo',visible:true,options:{radius:50}},
+    {id:'photo',key:'photo-2',visible:true,options:{radius:0}}, {id:'time',key:'photo-3'},
+  ])
+  expect(saved).toHaveLength(11)
+  expect(saved[0].options.background).toBe('')
+  expect(saved[1].options.opacity).toBe(45)
+  expect(saved[1].options.face).toBe('Glass')
+  expect(saved[2].options.radius).toBe(50)
+  expect(saved[3].options.radius).toBe(0)
+  const moved = place(place(saved, 'clock-2', 187, 452), 'photo-2', 12, 45)
+  expect(moved[0].point).toBeUndefined()
+  expect(moved[1].point).toEqual({x:187,y:452,layer:1})
+  expect(moved.find(r=>rowKey(r)==='photo-2').point.layer).toBe(2)
+  expect(normalizeHome(JSON.parse(JSON.stringify(moved)))).toEqual(moved)
+})
+
+test('drag data is bounded and invalid records cannot inject styles', () => {
+  expect(position({x:NaN,y:0,layer:1})).toBeUndefined()
+  expect(position({x:-2,y:100000,layer:9999})).toEqual({x:0,y:12000,layer:999})
+  expect(optionsFor('clock',{opacity:0}).opacity).toBe(15)
+})
+
+test('manual time zone search supports cities and fractional UTC offsets', () => {
+  expect(findZones('моск')).toContain('Europe/Moscow')
+  expect(findZones('New York')).toContain('America/New_York')
+  expect(findZones('UTC+5:45')).toEqual(['UTC+05:45'])
+  expect(findZones('СПБ')).toContain('Europe/Moscow')
+  expect(findZones('nothingmatches')).toEqual([])
+})

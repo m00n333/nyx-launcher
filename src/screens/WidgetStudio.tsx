@@ -2,39 +2,47 @@ import { useRef, useState } from 'react'
 import { accentInk, compressImageFile, effectiveColors, loadAppearance } from '../appearance'
 import { errorText } from '../api'
 import { t } from '../i18n'
-import { IconChevronLeft, IconChevronRight, IconUpload } from '../icons'
+import { IconChevronLeft, IconChevronRight, IconPlus, IconTrash, IconUpload } from '../icons'
 import { Modal, Spinner, toast } from '../ui'
 import { full, normalizeHome, type Row } from './HomeWidgets'
 import PersonalTile from './PersonalTile'
-import { faces, isTile, type Options, type Tile } from './widgetModel'
+import { rowKey } from './WidgetBoard'
+import { ZonePicker, zoneLabel } from './ZonePicker'
+import { faces, isTile, optionsFor, type Options, type Tile } from './widgetModel'
 
-function zoneChoices() {
-  const values = ['UTC']
-  for (let m = -720; m <= 840; m += 15) {
-    if (!m) continue
-    const n = Math.abs(m)
-    values.push('UTC' + (m < 0 ? '-' : '+') + String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0'))
-  }
-  const intl = Intl as typeof Intl & { supportedValuesOf?: (field: 'timeZone') => string[] }
-  return values.concat(intl.supportedValuesOf?.('timeZone') ?? [
-    'America/Los_Angeles','America/New_York','Asia/Almaty','Asia/Tokyo','Asia/Yekaterinburg',
-    'Europe/Berlin','Europe/London','Europe/Moscow','Europe/Paris',
-  ])
+function Toggle({active,label,toggle}: {active:boolean,label:string,toggle:()=>void}) {
+  return <button role="switch" aria-checked={active} aria-label={label} className="widget-switch" onClick={toggle}><span/></button>
 }
-const zones = zoneChoices()
+
+function numberOf(row: Row, rows: Row[]) {
+  return rows.filter(r=>r.id===row.id).length>1 ? ' '+(row.key?.split('-')[1] || '1') : ''
+}
+
 type Props = {
-  rows: Row[], initial: Tile, labels: Record<Row['id'], string>, save: (rows: Row[]) => void, close: () => void
+  rows: Row[], initial: string, labels: Record<Row['id'], string>, save: (rows: Row[]) => void, close: () => void
 }
 
 export default function WidgetStudio({rows, initial, labels, save, close}: Props) {
   const [draft, setDraft] = useState(rows)
   const [palette] = useState(() => effectiveColors(loadAppearance()))
-  const [selected, select] = useState(initial)
+  const [active, select] = useState(initial)
+  const [zones, showZones] = useState(false)
+  const current = draft.find(r=>rowKey(r)===active)!
+  const selected = current.id as Tile
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
-  const options = draft.find(r => r.id === selected)!.options!
-  function patch(changes: Partial<Options>, id = selected) {
-    setDraft(old => old.map(row => row.id === id ? {...row, visible:true, options:{...row.options!, ...changes}} : row))
+  const options = current.options!
+  function patch(changes: Partial<Options>, key = active) {
+    setDraft(old => old.map(row => rowKey(row) === key ? {...row, visible:true, options:{...row.options!, ...changes}} : row))
+  }
+  function add(id:'clock'|'photo') {
+    let n=2
+    while(draft.some(row=>row.key===id+'-'+n)) n++
+    const key=id+'-'+n
+    const copy=draft.slice()
+    copy.splice(draft.findIndex(r=>r.id===id)+1,0,{id,key,visible:true,wide:false,options:optionsFor(id)})
+    setDraft(copy)
+    select(key)
   }
   function move(i: number, step: number) {
     const copy = draft.slice()
@@ -43,56 +51,78 @@ export default function WidgetStudio({rows, initial, labels, save, close}: Props
   }
   async function upload(image: File) {
     setBusy(true)
-    try { patch({image: await compressImageFile(image, 960), focus:50}, 'photo') }
+    try { patch({image: await compressImageFile(image, 768), focus:50}, active) }
     catch (e) { toast(errorText(e), 'error') }
     finally { setBusy(false) }
   }
-  return <Modal title={t('Виджеты')} wide onClose={close} footer={<div className="form-actions">
-    <button className="btn" disabled={busy} onClick={() => setDraft(normalizeHome(null))}>{t('Сбросить')}</button>
+  if (zones) return <ZonePicker value={options.zone} choose={zone=>{patch({zone});showZones(false)}} close={()=>showZones(false)}/>
+  return <Modal title={t('Виджеты')} wide onClose={close} footer={<div className="form-actions studio-footer">
+    <button className="btn" disabled={busy} onClick={() => {select('clock');setDraft(normalizeHome(null))}}>{t('Сбросить всё')}</button>
     <button className="btn" onClick={close}>{t('Отмена')}</button>
     <button className="btn btn-primary" disabled={busy} onClick={() => save(draft)}>{t('Сохранить')}</button>
   </div>}>
     <div className="widget-studio">
-      <div className="widget-list">
-        {draft.map(({id, visible, wide}, i) => <div key={id} className={'widget-row' + (selected === id ? ' editing' : '')}>
-          <input type="checkbox" checked={visible} aria-label={labels[id]} onChange={() => {
-            if (isTile(id)) select(id)
-            setDraft(draft.map(r => r.id === id ? {...r, visible:!visible} : r))
-          }}/>
-          <div className="widget-label">
-            {isTile(id) ? <button type="button" aria-pressed={selected === id} onClick={() => select(id)}>{labels[id]}</button>
-              : <span>{labels[id]}</span>}
-            {!full(id) && !isTile(id) && <label><input type="checkbox" disabled={!visible} checked={wide}
-              onChange={() => setDraft(draft.map(r => r.id === id ? {...r, wide:!wide} : r))}/>{t('Во всю ширину')}</label>}
-          </div>
-          <button className="btn btn-sm btn-icon" title={t('Выше')} disabled={!i} onClick={() => move(i,-1)}><IconChevronLeft size={16}/></button>
-          <button className="btn btn-sm btn-icon" title={t('Ниже')} disabled={i === draft.length-1} onClick={() => move(i,1)}><IconChevronRight size={16}/></button>
-        </div>)}
+      <div>
+        <div className="widget-add">
+          {(['clock','photo'] as const).map(id=><button key={id} className="btn btn-sm" disabled={busy}
+            onClick={()=>add(id)} aria-label={t('Добавить')+' · '+labels[id]}><IconPlus size={16}/>{labels[id]}</button>)}
+        </div>
+        <div className="widget-list">
+          {draft.map((row,i)=>{
+            const {id,visible,wide}=row
+            const key=rowKey(row), label=labels[id]+numberOf(row,draft)
+            return <div key={key} className={'widget-row'+(active===key?' editing':'')}>
+              <Toggle active={visible} label={label} toggle={()=>{
+                if(isTile(id))select(key)
+                setDraft(draft.map(r=>r===row?{...r,visible:!visible}:r))
+              }}/>
+              <div className="widget-label">
+                {isTile(id)? <button aria-pressed={active===key} onClick={()=>select(key)}>
+                  {label}
+                  {id==='clock' && <small>{row.options!.face} · {zoneLabel(row.options!.zone)}</small>}
+                </button> : <span>{label}</span>}
+                {!full(id) && !isTile(id) && visible && <button className="wide-option" aria-pressed={wide}
+                  onClick={()=>setDraft(draft.map(r=>r===row?{...r,wide:!wide}:r))}>{t('Во всю ширину')}</button>}
+              </div>
+              <button className="btn btn-ghost btn-sm btn-icon" title={t('Выше')} disabled={!i} onClick={()=>move(i,-1)}><IconChevronLeft size={16}/></button>
+              <button className="btn btn-ghost btn-sm btn-icon" title={t('Ниже')} disabled={i===draft.length-1} onClick={()=>move(i,1)}><IconChevronRight size={16}/></button>
+            </div>
+          })}
+        </div>
+        <button className="btn btn-sm widget-auto" disabled={!draft.some(r=>r.point)}
+          onClick={()=>setDraft(draft.map(r=>({...r,point:undefined})))}>{t('Сбросить позиции')}</button>
       </div>
       <section className="widget-inspector">
-        <div className="tile-title"><strong>{labels[selected]}</strong><span className="mono">{options.width} × {options.height}</span></div>
+        <div className="tile-title"><strong>{labels[selected]}{numberOf(current,draft)}</strong>
+          <span className="mono">{options.width} × {options.height}</span>
+          {current.key && <button className="btn btn-sm btn-icon" disabled={busy} title={t('Удалить')} onClick={()=>{
+            setDraft(draft.filter(r=>r!==current));select(selected)
+          }}><IconTrash size={16}/></button>}
+        </div>
         <div className="tile-preview">
-          <PersonalTile key={selected} id={selected} options={options} change={patch}/>
+          <PersonalTile key={active} id={selected} options={options} change={next=>patch(next)}/>
         </div>
         {selected === 'clock' && <div className="face-options">
           {faces.map(face => <button key={face} className={'btn btn-sm' + (options.face === face ? ' selected' : '')}
             aria-pressed={options.face === face} onClick={() => patch({face})}>{face}</button>)}
         </div>}
         {selected !== 'photo' ? <>
-          <label className="tile-choice">{t('Часовой пояс')}
-            <select className="input" value={options.zone} onChange={e => patch({zone:e.target.value})}>
-              {zones.map(z => <option key={z} value={z}>{z.replace(/_/g,' ')}</option>)}
-            </select>
-          </label>
+          <button className="zone-open" onClick={()=>showZones(true)}>
+            <span>{t('Часовой пояс')}</span><strong>{zoneLabel(options.zone)}</strong><IconChevronRight size={16}/>
+          </button>
+          {selected === 'clock' && options.face==='Glass' && <label className="tile-choice">
+            {t('Прозрачность')} · {100-options.opacity}%
+            <input type="range" min={5} max={85} value={100-options.opacity} onChange={e=>patch({opacity:100-Number(e.target.value)})}/>
+          </label>}
           {selected === 'clock' && <div className="tile-choice">
-            <label><input type="checkbox" checked={options.date} onChange={() => patch({date:!options.date})}/>{t('Дата')}</label>
+            <div className="widget-date"><Toggle active={options.date} label={t('Дата')} toggle={()=>patch({date:!options.date})}/>{t('Дата')}</div>
             {options.face !== 'Material You' && <label>{t('Толщина цифр')}
               <input type="range" min={300} max={900} step={50} value={options.weight} onChange={e => patch({weight:+e.target.value})}/>
             </label>}
           </div>}
           <div className="tile-colors">
             <label><input type="color" value={options.ink || (options.background ? accentInk(options.background) : palette.text)} onChange={e => patch({ink:e.target.value})}/>{t('Текст')}</label>
-            <label><input type="color" value={options.background || palette.panel} onChange={e => patch({background:e.target.value})}/>{t('Фон окна')}</label>
+            {selected==='calendar' && <label><input type="color" value={options.background || palette.panel} onChange={e => patch({background:e.target.value})}/>{t('Фон окна')}</label>}
             <button type="button" className="btn btn-sm" disabled={!options.ink && !options.background}
               onClick={() => patch({ink:'',background:''})}>{t('Сбросить')}</button>
           </div>

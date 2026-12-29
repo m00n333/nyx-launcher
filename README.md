@@ -27,12 +27,15 @@ In **Modpacks → CurseForge**, change the sort order or select **Backup catalog
 - **Builds → Widgets** lets you reorder or hide sections, add play time, active mod and server counts, and shortcuts. The layout stays on your device.
 - After a crash, Nyx displays the available diagnosis and suggests fixes.
 
-## Widgets · 0.2.7
+## Widgets · 0.2.8
 
-Open **Builds → Widgets** and enable the clock, photo or calendar. Select a name to edit its settings. Drag the circular handles and save the layout. On the home screen, hover over a widget to reveal its handles. Resizing here saves immediately. You can also focus a handle with Tab and use the arrow keys.
+Open **Builds → Widgets**. Use the switches to show or hide blocks. Select **+ Clock** or **+ Photo** to add another instance with its own settings. Select **Save** to apply your edits.
 
-- **Clock** offers Nyx, Material You, Stretch and Mono, with adjustable colors, date and digit weight. The clock and calendar default to UTC. Choose a city or a fixed UTC offset for each. Neither widget looks up your system time zone.
-- **Photo** stores a smaller copy on the device. Adjust the crop and corner radius from a square to a circle.
+Drag clocks, photos and the calendar directly on the home screen. Move other sections by their top handle. Drag the circular handles to resize. Position and size save immediately. If widgets overlap, choose **Widgets → Reset positions → Save** to restore automatic placement while keeping your photos, colors and time zones.
+
+- **Clock** offers five background-free styles including Nyx, Material You, Stretch, Glass and Mono. Glass adds adjustable transparency. Customize color, date and digit weight separately.
+- **Time zone** defaults to UTC. Search for a city or a fixed UTC offset and choose a zone for each widget.
+- **Photo** stores a smaller copy locally. Adjust cropping and corner radius from square to circle. The number of images depends on available app storage.
 - **Calendar** highlights today in the selected time zone.
 
 Theme sharing is temporarily disabled. Built-in themes and local JSON import and export remain available.
