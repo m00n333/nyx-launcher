@@ -572,8 +572,14 @@ pub fn write_json_atomic<T: serde::Serialize + ?Sized>(
     path: &std::path::Path,
     value: &T,
 ) -> Result<(), String> {
-    let bytes = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
-    write_bytes_atomic(path, &bytes)
+    use std::io::{BufWriter, Write};
+    // A mod cache can contain hundreds of inline icons. Stream to the same
+    // atomic temporary file without building another full copy in memory.
+    write_atomic(path, |file| {
+        let mut writer = BufWriter::with_capacity(64 * 1024, file);
+        serde_json::to_writer_pretty(&mut writer, value)?;
+        writer.flush()
+    })
 }
 
 pub fn write_json_quiet<T: serde::Serialize + ?Sized>(path: &std::path::Path, value: &T) {
@@ -584,6 +590,14 @@ pub fn write_json_quiet<T: serde::Serialize + ?Sized>(path: &std::path::Path, va
 /// concurrent writers of the same file renamed each other's temp away, and the
 /// slower one failed with "No such file or directory".
 pub fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    write_atomic(path, |file| file.write_all(bytes))
+}
+
+fn write_atomic(
+    path: &std::path::Path,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> Result<(), String> {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| super::io_fail("Запись файла", dir, &e))?;
@@ -595,7 +609,14 @@ pub fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), St
         .unwrap_or_default();
     tmp_name.push(format!(".{}.{}.tmp", std::process::id(), seq));
     let tmp = path.with_file_name(tmp_name);
-    std::fs::write(&tmp, bytes).map_err(|e| super::io_fail("Запись файла", &tmp, &e))?;
+    let mut file =
+        std::fs::File::create_new(&tmp).map_err(|e| super::io_fail("Запись файла", &tmp, &e))?;
+    let result = write(&mut file);
+    drop(file);
+    if let Err(e) = result {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(super::io_fail("Запись файла", &tmp, &e));
+    }
     // На Windows замена отказывает, пока файл читает антивирус или игра:
     // короткие повторы вместо голого «Отказано в доступе».
     let mut pauses = [50u64, 200, 500].into_iter();
@@ -798,6 +819,20 @@ mod tests {
 
     /// The Skins screen refreshes the wardrobe twice on open, and both calls
     /// write the local skin's meta.json at once.
+    #[test]
+    fn streaming_json_preserves_format_and_failed_writes_leave_no_debris() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cache.json");
+        let data = vec!["a".repeat(153_000), "тест".to_string()];
+        write_json_atomic(&path, &data).unwrap();
+        let expected = serde_json::to_vec_pretty(&data).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), expected);
+        let bad = std::collections::HashMap::from([((1, 2), 3)]);
+        assert!(write_json_atomic(&path, &bad).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), expected);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
     #[test]
     fn concurrent_writers_of_one_file_all_succeed() {
         let dir = tmp("concurrent");

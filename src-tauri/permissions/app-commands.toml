@@ -43,6 +43,7 @@ permissions = [
   "allow-cf-add-pack",
   "allow-catalog-icon",
   "allow-list-content",
+  "allow-enabled-mod-count",
   "allow-list-loader-versions",
   "allow-list-versions-typed",
   "allow-pause-install",

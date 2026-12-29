@@ -157,7 +157,7 @@ export default function App() {
   const [contentRequest, setContentRequest] = useState<{ id: number; kind: ContentKind } | null>(null)
   const contentSeq = useRef(0)
   const [profiles, setProfiles] = useState<Profile[]>([])
-  const [activeProfile, setActiveProfileState] = useState<string>(localStorage.getItem(PROFILE_KEY) || '')
+  const [activeProfile, setActiveProfileState] = useState<string>(() => localStorage.getItem(PROFILE_KEY) || '')
   const [accounts, setAccounts] = useState<Account[]>([])
   const [activeAccount, setActiveAccountState] = useState<string>('')
   const [crashes, setCrashes] = useState<CrashReport[]>([])
@@ -294,7 +294,8 @@ export default function App() {
     const unsubs: Array<() => void> = []
     let alive = true
     void launchProgressEvent((p: LaunchProgress) => {
-      setLaunch((prev) => (prev ? { ...prev, pct: p.pct, stage: p.stage, msg: p.msg } : prev))
+      setLaunch(prev => !prev || (prev.pct === p.pct && prev.stage === p.stage && prev.msg === p.msg)
+        ? prev : { ...prev, pct: p.pct, stage: p.stage, msg: p.msg })
     }).then((u) => {
       if (!alive) u?.()
       else if (u) unsubs.push(u)

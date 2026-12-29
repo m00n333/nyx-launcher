@@ -55,6 +55,9 @@ export function optionsFor(id: Tile, raw: Partial<Options> = {}): Options {
   }
 }
 
+// Reuse ICU formatters across ticks and clocks, without retaining every zone explored in the editor.
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
 // Always specify the time zone, even when the device uses another one.
 export function clockParts(now: number, zone: string) {
   const date = new Date(now)
@@ -64,9 +67,15 @@ export function clockParts(now: number, zone: string) {
     date.setUTCMinutes(date.getUTCMinutes() + (zone[3] === '-' ? -minutes : minutes))
   }
   const timeZone = fixed ? 'UTC' : zone
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
-  }).formatToParts(date)
+  let format = formatters.get(timeZone)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-GB', {
+      timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+    })
+    if (formatters.size >= 8) formatters.delete(formatters.keys().next().value!)
+    formatters.set(timeZone, format)
+  }
+  const parts = format.formatToParts(date)
   const get = (key: string) => Number(parts.find(p => p.type === key)?.value)
   return { hour: get('hour') % 24, minute: get('minute'), date: new Date(Date.UTC(get('year'), get('month') - 1, get('day'))) }
 }

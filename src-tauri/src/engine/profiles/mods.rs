@@ -68,10 +68,41 @@ fn widget_excludes_disabled_and_unrelated_files() {
     assert!(!content_file("readme.txt"));
 }
 
+// Preserve the first matching record, including legacy manifests with duplicates.
+fn manifest_index<'a>(
+    entries: &'a [ContentEntry],
+    kind: &str,
+) -> std::collections::HashMap<&'a str, &'a ContentEntry> {
+    let mut index = std::collections::HashMap::new();
+    for entry in entries.iter().filter(|entry| entry.kind == kind) {
+        index.entry(entry.file_name.as_str()).or_insert(entry);
+    }
+    index
+}
+
+#[test]
+fn manifest_index_keeps_first_match_within_one_kind() {
+    let entry = |kind: &str, title: &str| ContentEntry {
+        kind: kind.into(),
+        file_name: "a.zip".into(),
+        title: title.into(),
+        ..Default::default()
+    };
+    let entries = [
+        entry("shader", "other"),
+        entry("mod", "first"),
+        entry("mod", "second"),
+    ];
+    let index = manifest_index(&entries, "mod");
+    assert_eq!(index["a.zip"].title, "first");
+    assert!(!index.contains_key("A.zip"));
+}
+
 pub fn list_content(profile: &str, kind: &str) -> Vec<ModFile> {
     apply_pending_content(profile);
     let dir = profile_dir(profile).join(content_dir(kind));
     let manifest = load_content_manifest(profile);
+    let index = manifest_index(&manifest, kind);
     let local = local_meta_map(profile, kind);
     let mut out = vec![];
     if let Ok(rd) = std::fs::read_dir(&dir) {
@@ -87,46 +118,32 @@ pub fn list_content(profile: &str, kind: &str) -> Vec<ModFile> {
             if !content_file(&name) {
                 continue;
             }
-            let meta = manifest
-                .iter()
-                .find(|m| m.kind == kind && m.file_name == name);
+            let meta = index.get(name.as_str()).copied();
             let emb = local.get(&name);
-            // catalog metadata wins over what the jar declares
-            let pick = |from_manifest: Option<String>, from_file: Option<String>| {
-                from_manifest
-                    .filter(|x: &String| !x.is_empty())
-                    .or_else(|| from_file.filter(|x: &String| !x.is_empty()))
+            // Borrow both sources, copying only the selected field (icons can be large).
+            let pick = |primary: Option<&String>, fallback: Option<&String>| {
+                primary
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| fallback.filter(|s| !s.is_empty()))
+                    .cloned()
             };
+            let stat = e.metadata().ok();
             out.push(ModFile {
-                name: name.clone(),
+                name,
                 enabled,
-                project_id: pick(meta.map(|m| m.project_id.clone()), None),
-                version_number: pick(
-                    meta.map(|m| m.version_number.clone()),
-                    emb.map(|m| m.version.clone()),
-                ),
-                title: pick(meta.map(|m| m.title.clone()), emb.map(|m| m.title.clone())),
-                icon_url: pick(
-                    meta.map(|m| m.icon_url.clone()),
-                    emb.map(|m| m.icon.clone()),
-                ),
-                author: pick(
-                    meta.map(|m| m.author.clone()),
-                    emb.map(|m| m.authors.clone()),
-                ),
-                description: pick(
-                    meta.map(|m| m.description.clone()),
-                    emb.map(|m| m.description.clone()),
-                ),
-                mc: emb.map(|m| m.mc.clone()).filter(|x| !x.is_empty()),
-                loader: emb.map(|m| m.loader.clone()).filter(|x| !x.is_empty()),
+                project_id: pick(meta.map(|m| &m.project_id), None),
+                version_number: pick(meta.map(|m| &m.version_number), emb.map(|m| &m.version)),
+                title: pick(meta.map(|m| &m.title), emb.map(|m| &m.title)),
+                icon_url: pick(meta.map(|m| &m.icon_url), emb.map(|m| &m.icon)),
+                author: pick(meta.map(|m| &m.author), emb.map(|m| &m.authors)),
+                description: pick(meta.map(|m| &m.description), emb.map(|m| &m.description)),
+                mc: pick(emb.map(|m| &m.mc), None),
+                loader: pick(emb.map(|m| &m.loader), None),
                 loaders: emb.map(|m| m.loaders.clone()).unwrap_or_default(),
-                size: e.metadata().map(|m| m.len()).unwrap_or(0),
+                size: stat.as_ref().map(|m| m.len()).unwrap_or(0),
                 scanned: emb.is_some(),
-                added: e
-                    .metadata()
-                    .and_then(|m| m.modified())
-                    .ok()
+                added: stat
+                    .and_then(|m| m.modified().ok())
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map(|d| d.as_secs()),
                 locked: false,
@@ -136,12 +153,7 @@ pub fn list_content(profile: &str, kind: &str) -> Vec<ModFile> {
             });
         }
     }
-    out.sort_by_key(|a| {
-        a.title
-            .clone()
-            .unwrap_or_else(|| a.name.clone())
-            .to_lowercase()
-    });
+    out.sort_by_cached_key(|a| a.title.as_deref().unwrap_or(&a.name).to_lowercase());
     annotate_content(profile, kind, &mut out);
     out
 }

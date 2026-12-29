@@ -304,26 +304,49 @@ export function useInstallJobs() {
   const [jobs, setJobs] = useState<Record<string, InstallJobProgress>>({})
   useEffect(() => {
     let alive = true
+    // Keep at most one progress update per job per frame. Starts and finishes
+    // are immediate even in a hidden webview where animation frames can pause.
+    let initial: Set<string> | null = new Set()
+    const active = new Set<string>()
+    const pending = new Map<string, InstallJobProgress>()
+    let frame = 0
+    const flush = () => {
+      frame = 0
+      if (!pending.size) return
+      const changes = Object.fromEntries(pending)
+      pending.clear()
+      setJobs(prev => ({ ...prev, ...changes }))
+    }
     activeInstalls()
-      .then((list) => {
+      .then(list => {
         if (!alive) return
-        const map: Record<string, InstallJobProgress> = {}
-        for (const j of list) map[j.key] = j
-        setJobs(map)
+        const fresh = list.filter(j => !initial?.has(j.key))
+        if (!fresh.length) return
+        for (const j of fresh) active.add(j.key)
+        setJobs(prev => ({ ...prev, ...Object.fromEntries(fresh.map(j => [j.key, j])) }))
       })
       .catch(() => {})
+      .finally(() => { initial = null })
     let unlisten: (() => void) | null = null
     onEvent<InstallJobProgress>('install-progress', (p) => {
       if (!alive) return
+      initial?.add(p.key)
       if (p.done) {
-        setJobs((prev) => {
+        pending.delete(p.key)
+        active.delete(p.key)
+        setJobs(prev => {
+          if (!Object.prototype.hasOwnProperty.call(prev, p.key)) return prev
           const copy = { ...prev }
           delete copy[p.key]
           return copy
         })
         if (p.error) toast(p.error, 'error')
+      } else if (!active.has(p.key)) {
+        active.add(p.key)
+        setJobs(prev => ({ ...prev, [p.key]: p }))
       } else {
-        setJobs((prev) => ({ ...prev, [p.key]: p }))
+        pending.set(p.key, p)
+        if (!frame) frame = requestAnimationFrame(flush)
       }
     }).then((u) => {
       if (!alive) {
@@ -334,6 +357,7 @@ export function useInstallJobs() {
     })
     return () => {
       alive = false
+      if (frame) cancelAnimationFrame(frame)
       unlisten?.()
     }
   }, [])

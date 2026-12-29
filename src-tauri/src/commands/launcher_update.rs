@@ -138,7 +138,12 @@ pub async fn download_launcher_update(
     if size > LIMIT as u64 {
         return Err("invalid");
     }
+    // Avoid geometric growth and copying the entire installer. Do not trust
+    // Content-Length past the existing limit, even for the initial reservation.
     let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(size as usize)
+        .map_err(|_| "invalid")?;
     let mut previous = 0;
     while let Some(chunk) = response.chunk().await.map_err(|_| "network")? {
         if bytes.len() + chunk.len() > LIMIT {
@@ -181,7 +186,14 @@ fn idle() -> bool {
 
 fn install(update: Update, file: std::fs::File) -> Result<(), &'static str> {
     use std::io::Read;
+    let length = file.metadata().map_err(|_| "disk")?.len();
+    if length > LIMIT as u64 {
+        return Err("invalid");
+    }
     let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(length as usize)
+        .map_err(|_| "disk")?;
     file.take(LIMIT as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "disk")?;

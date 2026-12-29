@@ -276,6 +276,8 @@ export function BuildIconView({
       <img
         className={`build-face build-icon-img ${className}`}
         src={icon.src}
+        loading="lazy"
+        decoding="async"
         width={size}
         height={size}
         alt=""

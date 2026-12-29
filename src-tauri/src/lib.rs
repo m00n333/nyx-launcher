@@ -89,6 +89,11 @@ pub(crate) fn attach_main(app: &tauri::AppHandle, w: &tauri::WebviewWindow) {
         use webkit2gtk::{CacheModel, SettingsExt, WebContextExt, WebViewExt};
         if let Some(settings) = webview.inner().settings() {
             settings.set_enable_page_cache(false);
+            // The main UI uses SVG and Canvas 2D only. Keep accelerated composition
+            // and animations, without enabling unused media pipelines.
+            settings.set_enable_media(false);
+            settings.set_enable_webaudio(false);
+            settings.set_enable_webgl(false);
         }
         if let Some(context) = webview.inner().context() {
             context.set_cache_model(CacheModel::DocumentViewer);

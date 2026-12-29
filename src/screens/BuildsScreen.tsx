@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react'
-import { t } from '../i18n'
+import { t, useLocale } from '../i18n'
 import { useHome } from './HomeWidgets'
 import { Boost } from './Boost'
 import { useBuildCheck } from './BuildCheck'
@@ -77,6 +77,59 @@ const Scene = memo(function Scene({ profile }: { profile?: string }) {
     : <StarScene className="star-scene-sm" />
 })
 
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+// Progress events update the hero, not every icon and title on the shelf.
+const BuildCards = memo(function BuildCards({
+  profiles, running, active, setActiveProfile, icons, launchingProfile,
+}: Pick<AppCtx, 'profiles' | 'running' | 'setActiveProfile'> & {
+  active: string
+  icons: BuildIconOverrides
+  launchingProfile?: string
+}) {
+  useLocale()
+  const busyProfiles = new Set(running)
+  return <>
+    {profiles.map((p, i) => {
+      const isRunning = busyProfiles.has(p.name)
+      const launching = launchingProfile === p.name
+      const isSelected = active === p.name
+      const icon = buildIconOf(p, icons)
+      const autoFace = icon.kind === 'face' && !icons.faces[p.name] && !p.icon?.startsWith('face:')
+      return (
+        <button
+          key={p.name}
+          className={`build-card${isSelected ? ' selected' : ''}`}
+          onClick={() => setActiveProfile(p.name)}
+          aria-pressed={isSelected}
+        >
+          <span className="build-card-top">
+            <span className="build-card-num mono">{pad2(i + 1)}</span>
+            <span className="build-card-glyph" aria-hidden="true">
+              {autoFace && <span className="build-initial">{Array.from(p.name)[0]}</span>}
+              <BuildIconView icon={icon} size={32} />
+            </span>
+          </span>
+          <span className="build-card-name">{p.name}</span>
+          <span className="build-card-meta mono">
+            {p.version} · {loaderName(loaderId(p))}
+            {p.loader_version ? ` ${p.loader_version}` : ''}
+          </span>
+          <span className="build-card-foot">
+            {launching ? (
+              <><Spinner /> {t('запуск…')}</>
+            ) : isRunning ? (
+              <><span className="run-dot" /> {t('запущена')}</>
+            ) : (
+              <><span className="build-card-open">{t('Открыть')}</span><IconChevronRight size={14} /></>
+            )}
+          </span>
+        </button>
+      )
+    })}
+  </>
+})
+
 export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   const home = useHome()
   const [boosting, setBoosting] = useState(false)
@@ -106,9 +159,8 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   }
 
   const acc = ctx.accounts.find((a) => a.id === ctx.activeAccount) || null
-  const busyProfiles = new Set(ctx.running)
   const selected = ctx.profiles.find((p) => p.name === ctx.activeProfile) || ctx.profiles[0] || null
-  const selectedRunning = selected ? busyProfiles.has(selected.name) : false
+  const selectedRunning = selected ? ctx.running.includes(selected.name) : false
   const selectedLaunching = selected ? ctx.launch?.profile === selected.name && ctx.launch.running : false
 
   const installing = Object.values(ctx.jobs).some(job => !job.done)
@@ -130,7 +182,6 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
   }
 
   const selectedIndex = selected ? ctx.profiles.findIndex((p) => p.name === selected.name) : -1
-  const pad2 = (n: number) => String(n).padStart(2, '0')
   const switchBuild = (step: number) => {
     const count = ctx.profiles.length
     if (count > 1) ctx.setActiveProfile(ctx.profiles[(selectedIndex + step + count) % count].name)
@@ -324,43 +375,9 @@ export function BuildsScreen({ ctx }: { ctx: AppCtx }) {
               <span className="shelf-count mono">{pad2(ctx.profiles.length)}</span>
             </div>
             <div className="shelf-grid">
-              {ctx.profiles.map((p, i) => {
-                const isRunning = busyProfiles.has(p.name)
-                const launching = ctx.launch?.profile === p.name && ctx.launch.running
-                const isSelected = selected?.name === p.name
-                const icon = buildIconOf(p, icons)
-                const autoFace = icon.kind === 'face' && !icons.faces[p.name] && !p.icon?.startsWith('face:')
-                return (
-                  <button
-                    key={p.name}
-                    className={`build-card${isSelected ? ' selected' : ''}`}
-                    onClick={() => ctx.setActiveProfile(p.name)}
-                    aria-pressed={isSelected}
-                  >
-                    <span className="build-card-top">
-                      <span className="build-card-num mono">{pad2(i + 1)}</span>
-                      <span className="build-card-glyph" aria-hidden="true">
-                        {autoFace && <span className="build-initial">{Array.from(p.name)[0]}</span>}
-                        <BuildIconView icon={icon} size={32} />
-                      </span>
-                    </span>
-                    <span className="build-card-name">{p.name}</span>
-                    <span className="build-card-meta mono">
-                      {p.version} · {loaderName(loaderId(p))}
-                      {p.loader_version ? ` ${p.loader_version}` : ''}
-                    </span>
-                    <span className="build-card-foot">
-                      {launching ? (
-                        <><Spinner /> {t('запуск…')}</>
-                      ) : isRunning ? (
-                        <><span className="run-dot" /> {t('запущена')}</>
-                      ) : (
-                        <><span className="build-card-open">{t('Открыть')}</span><IconChevronRight size={14} /></>
-                      )}
-                    </span>
-                  </button>
-                )
-              })}
+              <BuildCards profiles={ctx.profiles} running={ctx.running} active={selected.name}
+                setActiveProfile={ctx.setActiveProfile} icons={icons}
+                launchingProfile={ctx.launch?.running ? ctx.launch.profile : undefined} />
               <button className="build-card build-card-new" onClick={() => setCreateOpen(true)}>
                 <span className="build-card-new-icon"><IconPlus size={20} /></span>
                 <span className="build-card-name">{t('Новая сборка')}</span>

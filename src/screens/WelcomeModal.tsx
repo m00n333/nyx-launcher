@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { errorText } from '../api'
 import { SKINS, applyAppearance, loadAppearance, saveAppearance, withSkinPreset, type Appearance, type SkinId } from '../appearance'
 import { t } from '../i18n'
@@ -20,22 +20,22 @@ type Step = 'language' | 'design'
 export function WelcomeModal({ onDone }: { onDone: () => void }) {
   const picker = useLanguagePicker()
   const [step, setStep] = useState<Step>('language')
-  const original = useRef<Appearance>(loadAppearance())
+  const [original] = useState<Appearance>(loadAppearance)
   const [chosen, setChosen] = useState<SkinId | null>(null)
 
   const pickSkin = (skin: SkinId) => {
     setChosen(skin)
-    applyAppearance(withSkinPreset(original.current, skin))
+    applyAppearance(withSkinPreset(original, skin))
   }
 
   const skipDesign = () => {
-    applyAppearance(original.current)
+    applyAppearance(original)
     onDone()
   }
 
   const finish = () => {
     if (chosen) {
-      const next = withSkinPreset(original.current, chosen)
+      const next = withSkinPreset(original, chosen)
       try {
         saveAppearance(next)
       } catch (e) {
@@ -110,7 +110,7 @@ export function WelcomeModal({ onDone }: { onDone: () => void }) {
                       <span className="welcome-skin-panel" style={{ background: s.panel }}>
                         <i style={{ background: s.text }} />
                         <i style={{ background: s.text }} />
-                        <b style={{ background: original.current.accent }} />
+                        <b style={{ background: original.accent }} />
                       </span>
                       {selected && (
                         <span className="skin-check">

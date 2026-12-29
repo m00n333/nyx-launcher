@@ -258,7 +258,7 @@ export function ContentScreen({
             return (
               <div className={`list-item ${f.enabled ? '' : 'disabled'}`} key={f.name}>
                 <div className="list-icon">
-                  <CatalogIcon key={f.icon_url} url={f.icon_url}><span>{t(kindLabel[kind])[0]}</span></CatalogIcon>
+                  <CatalogIcon url={f.icon_url}><span>{t(kindLabel[kind])[0]}</span></CatalogIcon>
                 </div>
                 <div className="list-main">
                   <div className="list-title">

@@ -41,7 +41,9 @@ fn packs() -> Arc<Vec<Project>> {
         return cache.projects.clone();
     }
     let bytes = include_bytes!("cf_packs.json.gz");
-    let decoder = flate2::read::GzDecoder::new(&bytes[..]);
+    // serde_json reads bytewise. Buffer decompressed bytes, not just the input.
+    let decoder =
+        std::io::BufReader::with_capacity(64 * 1024, flate2::read::GzDecoder::new(&bytes[..]));
     let projects =
         Arc::new(serde_json::from_reader::<_, Vec<Project>>(decoder).unwrap_or_default());
     *slot = Some(PackCache {
@@ -127,14 +129,28 @@ pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
         } else {
             catalog()
         };
-        let mut rows: Vec<_> = index
-            .iter()
-            .filter(|p| {
-                p.0 == class
-                    && (q.is_empty() || p.2.to_lowercase().contains(&q) || p.3.contains(&q))
-                    && p.5.iter().any(|f| fits(&f))
-            })
-            .collect();
+        let offset: usize = param("index").parse().unwrap_or(0);
+        let limit = param("pageSize").parse().unwrap_or(20).min(50);
+        let ordered = class == 4471 && q.is_empty() && !matches!(param("sortField"), "11" | "3");
+        let matches = index.iter().filter(|p| {
+            p.0 == class
+                && (q.is_empty() || p.2.to_lowercase().contains(&q) || p.3.contains(&q))
+                && p.5.iter().any(|f| fits(&f))
+        });
+        // The default pack list is already sorted. Keep only the requested page.
+        if ordered {
+            let mut count = 0;
+            let mut hits = Vec::with_capacity(limit);
+            for project in matches {
+                if count >= offset && hits.len() < limit {
+                    hits.push(project.info());
+                }
+                count += 1;
+            }
+            return (count > 0)
+                .then(|| json!({"data":hits,"pagination":{"totalCount":count},"nyxReserve":true}));
+        }
+        let mut rows: Vec<_> = matches.collect();
         if rows.is_empty() {
             return None;
         }
@@ -148,8 +164,6 @@ pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
             _ => {}
         }
         let count = rows.len();
-        let offset = param("index").parse().unwrap_or(0);
-        let limit = param("pageSize").parse().unwrap_or(20).min(50);
         let hits: Vec<_> = rows
             .into_iter()
             .skip(offset)

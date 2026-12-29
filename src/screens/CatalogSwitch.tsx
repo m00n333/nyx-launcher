@@ -122,6 +122,32 @@ export async function cfFiles(project: string, gameVersion = ''): Promise<MrVers
 const iconCache = new CatalogCache<string>(48, 120_000, 1536 * 1024)
 const pendingIcons = new Map<string, Promise<string | null>>()
 
+// A single observer for the whole catalog. Drop each callback as soon as its
+// image enters the prefetch margin or its row is unmounted.
+const upcoming = new Map<Element, () => void>()
+let observer: IntersectionObserver | undefined
+
+function watchIcon(node: Element, start: () => void) {
+  observer ??= new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      const begin = upcoming.get(entry.target)
+      if (!begin) continue
+      observer?.unobserve(entry.target)
+      upcoming.delete(entry.target)
+      begin()
+    }
+  }, { rootMargin: '160px' })
+  upcoming.set(node, start)
+  observer.observe(node)
+  return () => {
+    if (upcoming.get(node) === start) {
+      upcoming.delete(node)
+      observer?.unobserve(node)
+    }
+  }
+}
+
 export function CatalogIcon({ url, children }: { url?: string | null; children: ReactNode }) {
   const anchor = useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = useState<{ url: string; src: string }>()
@@ -132,6 +158,11 @@ export function CatalogIcon({ url, children }: { url?: string | null; children: 
     let active = true
     const start = () => {
       if (!active) return
+      // Local jar icons already contain their bytes. Never send them back over IPC.
+      if (url.startsWith('data:image/')) {
+        setLoaded({ url, src: url })
+        return
+      }
       const cached = iconCache.get(url)
       if (cached) {
         setLoaded({ url, src: cached })
@@ -153,14 +184,8 @@ export function CatalogIcon({ url, children }: { url?: string | null; children: 
         if (active) setLoaded({ url, src: data || url })
       })
     }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        observer.disconnect()
-        start()
-      }
-    }, { rootMargin: '160px' })
-    observer.observe(node)
-    return () => { active = false; observer.disconnect() }
+    const stop = watchIcon(node, start)
+    return () => { active = false; stop() }
   }, [url])
   if (!url) return children
   return <>
