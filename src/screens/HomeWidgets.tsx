@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { AppCtx } from '../App'
-import { getPlaytime, listContent, listServers } from '../api'
+import { getPlaytime, enabledModCount, listServers } from '../api'
 import { t } from '../i18n'
 import { IconSettings } from '../icons'
 import { Spinner, toast } from '../ui'
@@ -49,6 +49,7 @@ function load() {
 
 export function useHome() {
   const [rows, setRows] = useState(load)
+  const [arranging, setArranging] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   function save(draft: Row[]) {
     try {
@@ -60,7 +61,16 @@ export function useHome() {
   const labels = { play: t('Активная сборка'), shelf: t('Все сборки'), time: t('Время в игре'),
     mods: t('Моды'), servers: t('Серверы'), links: t('Быстрый доступ'),
     clock: t('Часы'), photo: t('Фото'), calendar: t('Календарь') }
-  const button = <button className="btn" onClick={() => setEditing('clock')}><IconSettings size={16}/>{t('Виджеты')}</button>
+  const button = <>
+    <button className={'btn btn-icon layout-toggle' + (arranging ? ' btn-primary' : '')}
+      title={t('Раскладка')} aria-label={t('Раскладка')} aria-pressed={arranging}
+      onClick={() => setArranging(value => !value)}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={arranging ? 'M4 12l5 5L20 6' : 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'}/>
+      </svg>
+    </button>
+    <button className="btn" onClick={() => setEditing('clock')}><IconSettings size={16}/>{t('Виджеты')}</button>
+  </>
   const dialog = editing && <Suspense fallback={<Spinner />}>
     <Studio rows={rows} initial={editing} labels={labels} save={save} close={() => setEditing(null)} />
   </Suspense>
@@ -80,7 +90,7 @@ export function useHome() {
               }} />
           </Suspense>
         </div> : <div key={key} data-widget={key} data-locked={row.locked || undefined} className={wide ? 'widget-wide' : 'widget-half'}>
-        {!row.locked && <Grab label={labels[id]}/>}
+        {arranging && !row.locked && <Grab label={labels[id]}/>}
         {id === 'play' ? play : id === 'shelf' ? shelf : id === 'links' ?
           <div className="widget-links">
             <button className="btn" onClick={() => ctx.openContent()}>{t('Контент')}</button>
@@ -101,7 +111,7 @@ function Stat({id, name, label, ctx}: {id: 'time' | 'mods' | 'servers', name: st
   useEffect(() => {
     let alive = true
     const timer = window.setTimeout(() => {
-      const result = id === 'mods' ? listContent(name, 'mod').then(list => String(list.filter(m => m.enabled).length))
+      const result = id === 'mods' ? enabledModCount(name).then(String)
         : id === 'servers' ? listServers(name).then(list => String(list.length))
           : getPlaytime(name).then(s => Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0'))
       void result.then(v => { if (alive) setValue(v) }).catch(() => { if (alive) setValue('—') })

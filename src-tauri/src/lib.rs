@@ -86,7 +86,10 @@ pub(crate) fn attach_main(app: &tauri::AppHandle, w: &tauri::WebviewWindow) {
     // Nyx is a single local page. Do not retain a browser-sized history/resource cache.
     #[cfg(target_os = "linux")]
     let _ = w.with_webview(|webview| {
-        use webkit2gtk::{CacheModel, WebContextExt, WebViewExt};
+        use webkit2gtk::{CacheModel, SettingsExt, WebContextExt, WebViewExt};
+        if let Some(settings) = webview.inner().settings() {
+            settings.set_enable_page_cache(false);
+        }
         if let Some(context) = webview.inner().context() {
             context.set_cache_model(CacheModel::DocumentViewer);
         }
@@ -525,6 +528,7 @@ pub fn run() {
             commands::content::cf_add_pack,
             commands::content::catalog_icon,
             commands::content::list_content,
+            commands::content::enabled_mod_count,
             commands::content::list_loader_versions,
             commands::content::list_versions_typed,
             commands::content::pause_install,

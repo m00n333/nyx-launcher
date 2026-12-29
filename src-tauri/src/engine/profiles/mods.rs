@@ -44,6 +44,30 @@ pub struct ModFile {
     pub pending: Option<String>,
 }
 
+fn content_file(name: &str) -> bool {
+    name.ends_with(".jar") || name.ends_with(".zip") || name.ends_with(".litemod")
+}
+
+// Dashboard needs only a number, without reading manifests or loading icons.
+pub fn enabled_mod_count(profile: &str) -> usize {
+    apply_pending_content(profile);
+    std::fs::read_dir(profile_dir(profile).join(content_dir("mod")))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| content_file(&e.file_name().to_string_lossy()) && e.path().is_file())
+        .count()
+}
+
+#[test]
+fn widget_excludes_disabled_and_unrelated_files() {
+    for name in ["x.jar", "x.zip", "x.litemod"] {
+        assert!(content_file(name));
+        assert!(!content_file(&format!("{name}.disabled")));
+    }
+    assert!(!content_file("readme.txt"));
+}
+
 pub fn list_content(profile: &str, kind: &str) -> Vec<ModFile> {
     apply_pending_content(profile);
     let dir = profile_dir(profile).join(content_dir(kind));
@@ -60,7 +84,7 @@ pub fn list_content(profile: &str, kind: &str) -> Vec<ModFile> {
                 Some(base) => (base.to_string(), false),
                 None => (raw.clone(), true),
             };
-            if !(name.ends_with(".jar") || name.ends_with(".zip") || name.ends_with(".litemod")) {
+            if !content_file(&name) {
                 continue;
             }
             let meta = manifest

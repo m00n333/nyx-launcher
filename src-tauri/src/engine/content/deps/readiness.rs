@@ -8,7 +8,21 @@ pub struct BuildCheck {
     issues: Vec<ModProblem>,
     installed: Vec<String>,
     locked: bool,
-    modpack: bool,
+    blocking: bool,
+}
+
+fn blocks_launch(kind: &str, pack: bool) -> bool {
+    matches!(kind, "game" | "disabled") || (!pack && kind == "missing")
+}
+
+#[test]
+fn pack_hints_do_not_block_launch() {
+    for kind in ["missing", "conflict", "loader", "version"] {
+        assert!(!blocks_launch(kind, true));
+    }
+    assert!(blocks_launch("missing", false));
+    assert!(blocks_launch("disabled", true));
+    assert!(blocks_launch("game", true));
 }
 
 fn inspect(
@@ -106,7 +120,6 @@ pub async fn check_build(profile: &str, repair: bool) -> Result<BuildCheck, Stri
             &build.version,
             build.loader_version.as_deref(),
         );
-        report.modpack = modpack;
         report.locked = refuse_author_locked(profile, "mod").is_err();
         let off = kept_off_mod_ids(profile);
         let removed = removed_mod_ids(profile);
@@ -124,6 +137,10 @@ pub async fn check_build(profile: &str, repair: bool) -> Result<BuildCheck, Stri
             next.filter(|_| repair && !report.locked && attempted.len() < LAUNCH_DEPS_MAX)
         else {
             report.installed = installed;
+            report.blocking = report
+                .issues
+                .iter()
+                .any(|issue| blocks_launch(issue.kind, modpack));
             return Ok(report);
         };
         if running_games().iter().any(|name| name == profile) {

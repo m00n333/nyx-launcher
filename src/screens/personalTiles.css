@@ -195,3 +195,11 @@
 .zone-find { position: relative; }
 .zone-find > svg { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--muted); }
 .zone-find input.input { width: 100%; padding-inline-start: 40px; }
+
+.tile-slot[data-locked] .nyx-tile::after { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .widget-switch { transition: background-color 160ms ease, box-shadow 160ms ease; }
+  .widget-switch span { transition: transform 190ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease; }
+  .widget-switch:active span { transform: scale(.86); }
+  .widget-switch[aria-checked=true]:active span { transform: translateX(12px) scale(.86); }
+}

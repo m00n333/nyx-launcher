@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { boostPlan, boostRelease, boost } from '../src/screens/Boost'
-import { launchWarning } from '../src/screens/BuildCheck'
+import { checkLabel } from '../src/screens/BuildCheck'
 import { normalizeHome } from '../src/screens/HomeWidgets'
 import { readGallery } from '../src/screens/appearance/Gallery'
 import bundled from '../themes.json'
@@ -67,10 +67,9 @@ test('The offline gallery validates its bundled themes and rejects remote images
     [{...bundled[0],appearance:{image:'https://example.org'}}]]) expect(() => readGallery(bad)).toThrow()
 })
 
-test('pack manifest hints are advisory while disabled requirements and game mismatches remain visible', () => {
-  const report = (modpack, ...kinds) => ({modpack,issues:kinds.map(kind=>({kind}))})
-  expect(launchWarning(report(true,'missing','conflict','loader','version'))).toBe(false)
-  expect(launchWarning(report(false,'missing'))).toBe(true)
-  expect(launchWarning(report(true,'game'))).toBe(true)
-  expect(launchWarning(report(true,'disabled'))).toBe(true)
+test('home shows readiness for advisory findings and preserves account and launch errors', () => {
+  const hints = {blocking:false,issues:[{kind:'missing'}]}
+  expect(checkLabel(hints,true)).toBe('готова к запуску')
+  expect(checkLabel(hints,false)).toBe('Нужен аккаунт')
+  expect(checkLabel({...hints,blocking:true},true)).toBe('Запуску мешают моды')
 })

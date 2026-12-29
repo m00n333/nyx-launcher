@@ -248,7 +248,7 @@ export interface ContentScan {
 }
 
 export interface BuildCheck {
-  modpack: boolean
+  blocking: boolean
   checked: number
   issues: { kind: 'missing' | 'disabled' | 'game' | 'version' | 'loader' | 'conflict', title: string, need: string, file: string }[]
   installed: string[]
@@ -259,6 +259,7 @@ export const checkBuild = (profile: string, repair = false) =>
 
 export const scanContent = (profile: string, kind: ContentKind) =>
   invoke<ContentScan>('scan_content', { profile, kind })
+export const enabledModCount = (profile: string) => invoke<number>('enabled_mod_count', { profile })
 export const listContent = (profile: string, kind: ContentKind) =>
   invoke<ModFile[]>('list_content', { profile, kind })
 export const toggleContent = (profile: string, kind: ContentKind, name: string, enable: boolean) =>

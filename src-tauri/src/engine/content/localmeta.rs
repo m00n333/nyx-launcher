@@ -1100,7 +1100,7 @@ pub fn load_local_meta(profile: &str) -> Vec<LocalMeta> {
         .unwrap_or_default()
 }
 
-fn save_local_meta(profile: &str, all: &[LocalMeta]) {
+fn save_local_meta<T: serde::Serialize>(profile: &str, all: &[T]) {
     if let Some(p) = local_meta_path(profile).parent() {
         std::fs::create_dir_all(p).ok();
     }
@@ -1143,7 +1143,7 @@ pub(crate) fn file_stamp(path: &Path) -> (u64, u64) {
 /// What a pass over a folder found. `changed`: the stored file differs from `all` and must be written.
 struct MetaScan {
     fresh: Vec<LocalMeta>,
-    all: Vec<LocalMeta>,
+    other: Vec<LocalMeta>,
     changed: bool,
 }
 
@@ -1157,12 +1157,12 @@ fn rescan(
 ) -> MetaScan {
     // Move hits out of the index. On a warm scan no icons or manifests need a second copy.
     let mut fresh = Vec::with_capacity(files.len());
-    let mut all = Vec::new();
+    let mut other = Vec::new();
     let mut index = HashMap::with_capacity(cached.len());
     let mut changed = false;
     for entry in cached {
         if entry.kind != kind {
-            all.push(entry);
+            other.push(entry);
         } else if index.insert(entry.file_name.clone(), entry).is_some() {
             changed = true;
         }
@@ -1180,12 +1180,9 @@ fn rescan(
         }
     }
     changed |= !index.is_empty();
-    if changed {
-        all.extend(fresh.iter().cloned());
-    }
     MetaScan {
         fresh,
-        all,
+        other,
         changed,
     }
 }
@@ -1200,7 +1197,9 @@ pub fn scan_local_meta(profile: &str, kind: &str, force: bool) -> Vec<LocalMeta>
         force,
     );
     if scan.changed {
-        save_local_meta(profile, &scan.all);
+        // Serialize references instead of duplicating every icon and description.
+        let entries: Vec<_> = scan.other.iter().chain(&scan.fresh).collect();
+        save_local_meta(profile, &entries);
     }
     scan.fresh
 }
@@ -2222,7 +2221,7 @@ modId=\"second\"
         assert!(first.changed, "новые файлы — файл метаданных пишется");
         assert_eq!(first.fresh.len(), 2);
 
-        let mut cached = first.all.clone();
+        let mut cached = first.fresh.clone();
         cached[0].sha1 = "planted".into();
         cached[1].sha1 = "planted2".into();
         let second = rescan(cached.clone(), &files, "mod", false);
@@ -2241,7 +2240,7 @@ modId=\"second\"
     #[test]
     fn only_the_changed_and_new_files_are_read_again() {
         let (dir, files) = scan_dir("changed", &[("a.jar", b"aaaa"), ("b.jar", b"bbbbbb")]);
-        let mut cached = rescan(vec![], &files, "mod", false).all;
+        let mut cached = rescan(vec![], &files, "mod", false).fresh;
         for m in &mut cached {
             m.sha1 = format!("sha-{}", m.file_name);
         }
@@ -2273,7 +2272,7 @@ modId=\"second\"
     #[test]
     fn a_new_mtime_alone_invalidates_the_entry() {
         let (dir, files) = scan_dir("mtime", &[("a.jar", b"aaaa")]);
-        let mut cached = rescan(vec![], &files, "mod", false).all;
+        let mut cached = rescan(vec![], &files, "mod", false).fresh;
         cached[0].sha1 = "old".into();
         let f = std::fs::OpenOptions::new()
             .write(true)
@@ -2291,7 +2290,7 @@ modId=\"second\"
     #[test]
     fn a_removed_file_is_a_change_and_other_kinds_are_kept() {
         let (dir, files) = scan_dir("removed", &[("a.jar", b"aaaa"), ("b.jar", b"bbbbbb")]);
-        let mut cached = rescan(vec![], &files, "mod", false).all;
+        let mut cached = rescan(vec![], &files, "mod", false).fresh;
         cached.push(LocalMeta {
             kind: "shader".into(),
             file_name: "s.zip".into(),
@@ -2300,8 +2299,12 @@ modId=\"second\"
         std::fs::remove_file(dir.join("b.jar")).unwrap();
         let scan = rescan(cached, &files[..1], "mod", false);
         assert!(scan.changed, "файла нет в папке — запись о нём надо убрать");
-        assert_eq!(scan.all.len(), 2, "запись шейдера осталась, мод b.jar ушёл");
-        assert!(scan.all.iter().any(|m| m.kind == "shader"));
+        assert_eq!(
+            scan.other.len() + scan.fresh.len(),
+            2,
+            "запись шейдера осталась, мод b.jar ушёл"
+        );
+        assert!(scan.other.iter().any(|m| m.kind == "shader"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

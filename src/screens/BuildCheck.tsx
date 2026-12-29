@@ -15,11 +15,9 @@ function reason(kind: BuildCheck['issues'][number]['kind']) {
   }
 }
 
-// Curated packs can supply libraries outside the top-level mod list. Keep uncertain
-// findings in the dialog, including missing IDs, without claiming the pack cannot start.
-export function launchWarning(report?: BuildCheck) {
-  return report?.issues.some(({kind}) => kind === 'game' || kind === 'disabled'
-    || (kind === 'missing' && !report.modpack)) ?? false
+export function checkLabel(report: BuildCheck, account: boolean) {
+  if (report.blocking) return t('Запуску мешают моды')
+  return account ? t('готова к запуску') : t('Нужен аккаунт')
 }
 
 export function useBuildCheck(profile: Profile | null, busy: boolean, account: boolean, installing: boolean) {
@@ -33,12 +31,11 @@ export function useBuildCheck(profile: Profile | null, busy: boolean, account: b
   const current = state?.key === key ? state : undefined
   const report = current?.report
   const advisory = !!report?.issues.length
-  const problem = launchWarning(report)
-  const ready = !!report && !advisory && account && !busy && !installing && !current?.repairing
+  const problem = !!report?.blocking
+  const ready = !!report && !problem && account && !busy && !installing && !current?.repairing
   const open = opened === key && !!name
   const status = installing || current?.repairing ? t('Загрузка…') : current?.error ? t('Проверка не удалась')
-    : !report ? t('Проверяем моды…') : problem ? t('Запуску мешают моды') : advisory ? t('Проверьте моды')
-      : account ? t('готова к запуску') : t('Нужен аккаунт')
+    : !report ? t('Проверяем моды…') : checkLabel(report, account)
 
   useEffect(() => {
     setOpened('')
@@ -89,7 +86,8 @@ export function useBuildCheck(profile: Profile | null, busy: boolean, account: b
       <strong>{name} · {profile?.version} · {loaderLabel}</strong>
       <div role="status" className="build-check-status">
         {pending && <Spinner />}
-        {busy ? t('Игра запущена') : pending && missing && !report?.locked ? t('Загружаем зависимости…') : status}
+        {busy ? t('Игра запущена') : pending && missing && !report?.locked ? t('Загружаем зависимости…')
+          : advisory && !problem && !pending && !current?.error ? t('Проверьте моды') : status}
       </div>
       {current?.error && <ErrorBox text={current.error} />}
       {report && <>

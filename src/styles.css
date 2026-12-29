@@ -722,33 +722,17 @@ a {
   text-align: left;
   appearance: none;
   isolation: isolate;
-  transition: color 140ms var(--ease);
+  transition: color 140ms var(--ease), background-color 140ms var(--ease);
 }
 
-/* Clip only the highlight so the focus outline and the icon stay intact. */
-.rail-item::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  clip-path: inset(0 round var(--nav-radius));
-  transition: background-color 140ms var(--ease);
-}
-
+/* Use the button’s own rounded background so WebKit paints a single edge. */
 .rail-item:hover {
   color: var(--rail-text);
-}
-
-.rail-item:hover::before {
   background-color: var(--rail-hover);
 }
 
 .rail-item.active {
   color: var(--rail-active-ink);
-}
-
-.rail-item.active::before {
   background-color: var(--rail-active);
 }
 
@@ -1419,13 +1403,13 @@ a {
 }
 
 .btn-primary {
-  --stroke: var(--accent);
+  --stroke: transparent;
   background: var(--accent);
   color: var(--accent-ink);
 }
 
 .btn-primary:hover:not(:disabled) {
-  --stroke: var(--accent-strong);
+  --stroke: transparent;
   background: var(--accent-strong);
   color: var(--accent-ink);
 }
@@ -6832,18 +6816,22 @@ html[data-ui-style='game'] .build-initial + .build-face,
     flex-direction: row;
     align-items: center;
     justify-content: var(--menu-align);
+    justify-content: safe var(--menu-align);
     gap: 4px;
     min-width: 0;
     width: auto;
     margin: 0;
     padding: 4px;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
   }
 
+  html[data-ui-style='game'] .rail-nav::-webkit-scrollbar { display: none; }
   html[data-ui-style='game'] .rail-group { display: contents; }
 
   html[data-ui-style='game'] .rail-item {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     justify-content: center;
     gap: 6px;
     width: auto;
@@ -7442,4 +7430,3 @@ button.widget-stat:hover { border-color: var(--accent); }
   background: var(--surface-3);
   border: 1px solid var(--line-strong);
 }
-[data-widget]:not(:hover,:focus-within,.is-moving) > .widget-grab { opacity: 0; }
