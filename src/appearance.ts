@@ -566,6 +566,7 @@ export function applyAppearance(input: Appearance): void {
     '--radius-lg': px(Math.round((radius * 4) / 3)),
     '--panel-filter': panelFilter,
     '--bg-blur': px(bgBlur),
+    '--bg-filter': bgBlur ? 'blur(' + px(bgBlur) + ')' : 'none',
   }
   for (const [key, value] of Object.entries(vars)) root.style.setProperty(key, value)
   root.style.colorScheme = light ? 'light' : 'dark'
@@ -599,10 +600,10 @@ export async function compressImageFile(file: File, maxSide = 1920): Promise<str
     const srcH = img.naturalHeight || 1
     let scale = Math.min(1, maxSide / Math.max(srcW, srcH))
     let quality = 0.82
+    const canvas = document.createElement('canvas')
     for (let attempt = 0; attempt < 7; attempt++) {
       const w = Math.max(1, Math.round(srcW * scale))
       const h = Math.max(1, Math.round(srcH * scale))
-      const canvas = document.createElement('canvas')
       canvas.width = w
       canvas.height = h
       const g = canvas.getContext('2d')
@@ -612,6 +613,7 @@ export async function compressImageFile(file: File, maxSide = 1920): Promise<str
       g.drawImage(img, 0, 0, w, h)
       let out = canvas.toDataURL('image/webp', quality)
       if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/jpeg', quality)
+      canvas.width = 0
       if (out.length <= MAX_IMAGE_CHARS) return out
       if (attempt < 2) {
         quality = Math.max(0.48, quality - 0.12)

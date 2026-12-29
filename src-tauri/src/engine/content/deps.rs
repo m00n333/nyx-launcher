@@ -2264,12 +2264,8 @@ async fn active_mods(profile: &str, bridge: bool) -> Result<Vec<LocalMeta>, Stri
     let name = profile.to_owned();
     let enabled = enabled_mod_files(profile);
     let mut locals: Vec<LocalMeta> = tauri::async_runtime::spawn_blocking(move || {
-        let mut mods = scan_local_meta(&name, "mod", false);
+        let mut mods = scan_mod_checks(&name);
         mods.retain(|m| enabled.contains(&m.file_name));
-        for m in &mut mods {
-            m.icon = String::new();
-            m.description = String::new();
-        }
         mods
     })
     .await

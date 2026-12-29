@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { BUTTON_DEFAULTS, normalizeAppearance } from '../src/appearance'
 import { parseThemeFile, serializeTheme } from '../src/screens/appearance/themeFile'
-import { catalogSearch, cfFiles } from '../src/screens/CatalogSwitch'
+import { CatalogCache, catalogSearch, cfFiles } from '../src/screens/CatalogSwitch'
 
 test('legacy themes inherit controls and keep their original style', () => {
   const theme = parseThemeFile(JSON.stringify({ format: 'nodra-theme', version: 1, appearance: { uiStyle: 'simple', radius: 15 } }))
@@ -99,4 +99,20 @@ test('CurseForge reserve is distinct from live results and preserves page 501', 
     if (original === undefined) delete globalThis.window
     else globalThis.window = original
   }
+})
+
+test('catalog cache bounds image payloads, replaces entries and expires without another search', async () => {
+  const cache = new CatalogCache(3, 25, 10)
+  cache.set('a', 'old', 6)
+  cache.set('a', 'new', 3)
+  cache.set('b', 'icon', 7)
+  expect(cache.get('a')).toBe('new')
+  cache.set('c', 'third', 2)
+  expect(cache.get('a')).toBeUndefined()
+  expect(cache.get('b')).toBe('icon')
+  cache.set('d', 'huge', 12)
+  expect(cache.get('d')).toBeUndefined()
+  await Bun.sleep(60)
+  expect(cache.get('b')).toBeUndefined()
+  expect(cache.get('c')).toBeUndefined()
 })

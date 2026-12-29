@@ -550,7 +550,7 @@ a {
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  filter: blur(var(--bg-blur, 0px));
+  filter: var(--bg-filter, none);
 }
 
 .app-bg::after {
@@ -5001,7 +5001,7 @@ input[type="checkbox"]:not(.sr-only):disabled { cursor: default; opacity: .7; }
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  filter: blur(var(--bg-blur, 0px));
+  filter: var(--bg-filter, none);
 }
 
 .appearance-preview-bg::after {

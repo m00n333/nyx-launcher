@@ -1187,6 +1187,55 @@ fn rescan(
     }
 }
 
+// Readiness only needs manifest fields. Skip base64 icons before allocation.
+#[derive(serde::Deserialize)]
+struct CheckEntry {
+    #[serde(default, rename = "icon")]
+    _icon: serde::de::IgnoredAny,
+    #[serde(default, rename = "description")]
+    _description: serde::de::IgnoredAny,
+    #[serde(flatten)]
+    data: LocalMeta,
+}
+
+fn cached_mod_checks(reader: impl Read, files: &[(String, PathBuf)]) -> Option<Vec<LocalMeta>> {
+    let rows: Vec<CheckEntry> = serde_json::from_reader(reader).ok()?;
+    let mut index: HashMap<_, _> = rows
+        .into_iter()
+        .map(|r| r.data)
+        .filter(|m| m.kind == "mod")
+        .map(|m| (m.file_name.clone(), m))
+        .collect();
+    if index.len() != files.len() {
+        return None;
+    }
+    files
+        .iter()
+        .map(|(name, path)| {
+            let row = index.remove(name)?;
+            (row.meta_rev == META_REV && (row.size, row.mtime) == file_stamp(path)).then_some(row)
+        })
+        .collect()
+}
+
+pub(crate) fn scan_mod_checks(profile: &str) -> Vec<LocalMeta> {
+    let files = content_files(profile, "mod");
+    if let Ok(file) = std::fs::File::open(local_meta_path(profile)) {
+        if let Some(rows) =
+            cached_mod_checks(std::io::BufReader::with_capacity(65536, file), &files)
+        {
+            return rows;
+        }
+    }
+    // Never persist the reduced representation. A cache miss needs full metadata.
+    let mut rows = scan_local_meta(profile, "mod", false);
+    for row in &mut rows {
+        row.icon = String::new();
+        row.description = String::new();
+    }
+    rows
+}
+
 /// Results are cached per file until its size or mtime changes. The stored file is rewritten only
 /// when something in it changed: a scan of an unchanged folder writes nothing.
 pub fn scan_local_meta(profile: &str, kind: &str, force: bool) -> Vec<LocalMeta> {
@@ -2210,6 +2259,24 @@ modId=\"second\"
             })
             .collect();
         (dir, list)
+    }
+
+    #[test]
+    fn lightweight_mod_checks_preserve_rules_and_reject_stale_files() {
+        let (dir, files) = scan_dir("check-cache", &[("a.jar", b"data")]);
+        let mut rows = rescan(vec![], &files, "mod", false).fresh;
+        rows[0].icon = "x".repeat(200_000);
+        rows[0].description = "details".into();
+        rows[0].requires.push("lib".into());
+        let bytes = serde_json::to_vec(&rows).unwrap();
+        let checks = cached_mod_checks(bytes.as_slice(), &files).unwrap();
+        assert!(checks[0].icon.is_empty() && checks[0].description.is_empty());
+        assert_eq!(checks[0].requires, ["lib"]);
+        assert!(cached_mod_checks(bytes.as_slice(), &[]).is_none());
+        std::fs::write(&files[0].1, b"changed").unwrap();
+        assert!(cached_mod_checks(bytes.as_slice(), &files).is_none());
+        assert!(cached_mod_checks(&bytes[..100], &files).is_none());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Вход (папка, прошлый кэш) → что перечитано и надо ли писать файл. Повторный скан нетронутой

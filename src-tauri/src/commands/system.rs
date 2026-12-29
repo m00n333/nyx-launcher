@@ -119,6 +119,16 @@ pub struct PageMode {
 pub fn frontend_ready(app: tauri::AppHandle) -> PageMode {
     let emergency = crate::webview_health::page_came_up();
     crate::background::replay(&app);
+    // Release unused startup allocations once, away from the render thread.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    tauri::async_runtime::spawn(async {
+        tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+        let _ = tauri::async_runtime::spawn_blocking(|| {
+            // SAFETY: glibc malloc_trim is thread-safe and takes only a padding size.
+            unsafe { libc::malloc_trim(0) };
+        })
+        .await;
+    });
     // The automatic update check starts at six seconds. Give it time to start,
     // then release the hidden page as soon as the updater is idle.
     if started_by_os() && !crate::background::reopened() {

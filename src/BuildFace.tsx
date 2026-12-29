@@ -299,46 +299,46 @@ export function readBuildIconFile(file: File): Promise<string> {
       reject(new Error(t('Файл больше 8 МБ')))
       return
     }
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error(t('Не удалось прочитать файл')))
-    reader.onload = () => {
-      const image = new Image()
-      image.onerror = () => reject(new Error(t('Не удалось открыть изображение')))
-      image.onload = () => {
-        try {
-          const side = 128
-          const canvas = document.createElement('canvas')
-          canvas.width = side
-          canvas.height = side
-          const context = canvas.getContext('2d')
-          if (!context) {
-            reject(new Error(t('Не удалось обработать изображение')))
-            return
-          }
-          const sw = image.naturalWidth || image.width
-          const sh = image.naturalHeight || image.height
-          if (!sw || !sh) {
-            reject(new Error(t('Пустое изображение')))
-            return
-          }
-          const crop = Math.min(sw, sh)
-          const sx = (sw - crop) / 2
-          const sy = (sh - crop) / 2
-          context.imageSmoothingEnabled = true
-          context.imageSmoothingQuality = 'high'
-          context.drawImage(image, sx, sy, crop, crop, 0, 0, side, side)
-          const dataUrl = canvas.toDataURL('image/png')
-          if (dataUrl.length > 700000) {
-            reject(new Error(t('Слишком большой файл значка')))
-            return
-          }
-          resolve(dataUrl)
-        } catch {
-          reject(new Error(t('Не удалось обработать изображение')))
-        }
-      }
-      image.src = String(reader.result || '')
+    const url = URL.createObjectURL(file)
+    const image = new Image()
+    image.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error(t('Не удалось открыть изображение')))
     }
-    reader.readAsDataURL(file)
+    image.onload = () => {
+      URL.revokeObjectURL(url)
+      try {
+        const side = 128
+        const canvas = document.createElement('canvas')
+        canvas.width = side
+        canvas.height = side
+        const context = canvas.getContext('2d')
+        if (!context) {
+          reject(new Error(t('Не удалось обработать изображение')))
+          return
+        }
+        const sw = image.naturalWidth || image.width
+        const sh = image.naturalHeight || image.height
+        if (!sw || !sh) {
+          reject(new Error(t('Пустое изображение')))
+          return
+        }
+        const crop = Math.min(sw, sh)
+        const sx = (sw - crop) / 2
+        const sy = (sh - crop) / 2
+        context.imageSmoothingEnabled = true
+        context.imageSmoothingQuality = 'high'
+        context.drawImage(image, sx, sy, crop, crop, 0, 0, side, side)
+        const dataUrl = canvas.toDataURL('image/png')
+        if (dataUrl.length > 700000) {
+          reject(new Error(t('Слишком большой файл значка')))
+          return
+        }
+        resolve(dataUrl)
+      } catch {
+        reject(new Error(t('Не удалось обработать изображение')))
+      }
+    }
+    image.src = url
   })
 }

@@ -28,7 +28,48 @@ export function CatalogSwitch({ source, select, disabled }: { source: Source; se
 interface Project { id: number; slug: string; name: string; summary: string; logo: string; downloads: number }
 interface FileInfo { id: number; name: string; game_versions: string[]; loaders: string[]; date: string; release: number; server_pack: boolean; file_name: string }
 
-const pages = new Map<string, { until: number; value: MrSearchResult }>()
+// One expiry timer per cache, only while nonempty. Entries expire even after leaving the catalog.
+export class CatalogCache<T> {
+  private entries = new Map<string, { value: T; until: number; cost: number }>()
+  private used = 0
+  private timer?: ReturnType<typeof setTimeout>
+
+  constructor(private limit: number, private ttl: number, private budget = Infinity) {}
+
+  private remove(key: string) {
+    this.used -= this.entries.get(key)?.cost ?? 0
+    this.entries.delete(key)
+  }
+
+  private schedule() {
+    const first = this.entries.values().next().value
+    if (!first || this.timer !== undefined) return
+    this.timer = setTimeout(() => {
+      this.timer = undefined
+      const now = Date.now()
+      for (const [key, entry] of this.entries) if (entry.until <= now) this.remove(key)
+      this.schedule()
+    }, Math.max(0, first.until - Date.now()))
+  }
+
+  get(key: string) {
+    const entry = this.entries.get(key)
+    return entry && entry.until > Date.now() ? entry.value : undefined
+  }
+
+  set(key: string, value: T, cost = 1) {
+    this.remove(key)
+    if (cost > this.budget) return
+    while (this.entries.size && (this.entries.size >= this.limit || this.used + cost > this.budget)) {
+      this.remove(this.entries.keys().next().value!)
+    }
+    this.entries.set(key, { value, until: Date.now() + this.ttl, cost })
+    this.used += cost
+    this.schedule()
+  }
+}
+
+const pages = new CatalogCache<MrSearchResult>(12, 30_000)
 const searches = new Map<string, Promise<MrSearchResult>>()
 
 type SearchArgs = [query: string, kind: Parameters<typeof mrSearch>[1], opts?: NonNullable<Parameters<typeof mrSearch>[2]> & { reserve?: boolean }]
@@ -36,7 +77,7 @@ type SearchArgs = [query: string, kind: Parameters<typeof mrSearch>[1], opts?: N
 export async function catalogSearch(source: Source, ...args: SearchArgs): Promise<MrSearchResult> {
   const id = JSON.stringify([source, ...args])
   const cached = pages.get(id)
-  if (cached && cached.until > Date.now()) return cached.value
+  if (cached) return cached
   const running = searches.get(id)
   if (running) return running
   const request = loadCatalogPage(source, ...args).then(result => {
@@ -45,8 +86,7 @@ export async function catalogSearch(source: Source, ...args: SearchArgs): Promis
     const total = Number(result.total_hits)
     const value = { ...result, total_hits: Number.isFinite(total) && total >= end
       ? total : end + Number(result.hits.length === MODRINTH_PAGE_SIZE) }
-    if (pages.size >= 12) pages.delete(pages.keys().next().value!)
-    pages.set(id, { until: Date.now() + 30_000, value })
+    pages.set(id, value)
     return value
   }).finally(() => searches.delete(id))
   searches.set(id, request)
@@ -79,7 +119,7 @@ export async function cfFiles(project: string, gameVersion = ''): Promise<MrVers
 
 // The list and details may need the same image at the same time.
 // A short, bounded cache avoids repeated IPC and disk reads when revisiting a page.
-const iconCache = new Map<string, { src: string; until: number }>()
+const iconCache = new CatalogCache<string>(48, 120_000, 1536 * 1024)
 const pendingIcons = new Map<string, Promise<string | null>>()
 
 export function CatalogIcon({ url, children }: { url?: string | null; children: ReactNode }) {
@@ -93,8 +133,8 @@ export function CatalogIcon({ url, children }: { url?: string | null; children: 
     const start = () => {
       if (!active) return
       const cached = iconCache.get(url)
-      if (cached && cached.until > Date.now()) {
-        setLoaded({ url, src: cached.src })
+      if (cached) {
+        setLoaded({ url, src: cached })
         return
       }
       let request = pendingIcons.get(url)
@@ -102,8 +142,7 @@ export function CatalogIcon({ url, children }: { url?: string | null; children: 
         request = invoke<string | null>('catalog_icon', { url })
           .then(data => {
             if (data && data.length <= 96 * 1024) {
-              if (iconCache.size >= 48) iconCache.delete(iconCache.keys().next().value!)
-              iconCache.set(url, { src: data, until: Date.now() + 120_000 })
+              iconCache.set(url, data, data.length)
             }
             return data
           })
