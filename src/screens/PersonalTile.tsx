@@ -91,9 +91,9 @@ const TimeTile = memo(function TimeTile({id, options, locale}: {id: Tile, option
 })
 
 const edges = ['nw','n','ne','e','se','s','sw','w']
-type Props = {id: Tile, options: Options, edit?: () => void, change: (next: Options, shift?: {x:number,y:number}) => void}
+type Props = {id: Tile, locked?: boolean, options: Options, edit?: () => void, change: (next: Options, shift?: {x:number,y:number}) => void}
 
-export default function PersonalTile({id, options, change, edit}: Props) {
+export default function PersonalTile({id, locked, options, change, edit}: Props) {
   const drag = useRef<{id: number, start: Size, x: number, y: number, edge: string, last: Size} | null>(null)
   const [live, setLive] = useState<Size | null>(null)
   const size = live || options
@@ -142,14 +142,14 @@ export default function PersonalTile({id, options, change, edit}: Props) {
   }
   return <div className={'nyx-tile' + (edit ? ' on-home' : ' in-studio') + (live ? ' dragging' : '')} style={style}>
     <div className="tile-face" style={{borderRadius:photo ? options.radius + '%' : undefined}}>
-      {photo ? options.image ? <img alt={t('Фото')} draggable={false} src={options.image} decoding="async"
+      {photo ? options.image ? <img alt={t('Фото')} draggable={false} src={options.image} decoding="async" loading="lazy"
         style={{objectPosition:options.focus + '% ' + options.focus + '%'}}/> :
         <button type="button" className="btn" onClick={edit} disabled={!edit}><IconPlus size={16}/>{t('Фото')}</button>
       : <TimeTile id={id} options={options} locale={getLocale()} />}
     </div>
     {edit && <button className="btn btn-sm btn-icon tile-edit" title={t('Настройки')} onClick={edit}><IconPencil size={16}/></button>}
     {live && <output>{size.width} × {size.height}</output>}
-    {edges.map(edge => <button key={edge} type="button" className={'tile-grip grip-' + edge} aria-label={t('Размер') + ' ' + edge}
+    {!locked && edges.map(edge => <button key={edge} type="button" className={'tile-grip grip-' + edge} aria-label={t('Размер') + ' ' + edge}
       onPointerDown={e => start(e, edge)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
       onKeyDown={e => {
         if (!['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].includes(e.key)) return

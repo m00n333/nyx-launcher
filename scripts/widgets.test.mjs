@@ -51,7 +51,7 @@ test('corrupted settings cannot inject remote images or CSS', () => {
 })
 
 import { findZones } from '../src/screens/ZonePicker'
-import { place, position, rowKey } from '../src/screens/WidgetBoard'
+import { place, position, rowKey, snapAxis } from '../src/screens/WidgetBoard'
 
 test('multiple photos and clocks survive reload without duplicating unrelated widgets', () => {
   const saved = normalizeHome([
@@ -85,4 +85,20 @@ test('manual time zone search supports cities and fractional UTC offsets', () =>
   expect(findZones('UTC+5:45')).toEqual(['UTC+05:45'])
   expect(findZones('СПБ')).toContain('Europe/Moscow')
   expect(findZones('nothingmatches')).toEqual([])
+})
+
+test('a pinned tile keeps its saved coordinates, including after reload', () => {
+  const rows = normalizeHome([{id:'clock',visible:true,locked:true,point:{x:80,y:20,layer:1}},
+    {id:'photo',visible:true,locked:'false'}])
+  expect(place(rows,'clock',400,50)).toBe(rows)
+  expect(normalizeHome(JSON.parse(JSON.stringify(rows)))[0].locked).toBe(true)
+  expect(rows[1].locked).toBeUndefined()
+})
+
+test('drag guides snap to the nearest edge or center within six pixels and respect bounds', () => {
+  expect(snapAxis(54,100,300,[49,105])).toEqual({offset:55,guide:105})
+  expect(snapAxis(194,100,300,[300])).toEqual({offset:200,guide:300})
+  expect(snapAxis(193,100,300,[300]).guide).toBeUndefined()
+  expect(snapAxis(301,100,300,[302]).offset).toBe(300)
+  expect(snapAxis(54,100,300,[]).offset).toBe(54)
 })

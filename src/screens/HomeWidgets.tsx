@@ -12,7 +12,7 @@ const PersonalTile = lazy(() => import('./PersonalTile'))
 
 const ids = [...tiles, 'play', 'shelf', 'time', 'mods', 'servers', 'links'] as const
 type Widget = typeof ids[number]
-export type Row = { id: Widget, key?: string, point?: Point, visible: boolean, wide: boolean, options?: Options }
+export type Row = { id: Widget, key?: string, point?: Point, locked?: boolean, visible: boolean, wide: boolean, options?: Options }
 const storage = 'adequate.home.v1'
 export const full = (id: Widget) => id === 'play' || id === 'shelf'
 export function normalizeHome(raw: unknown): Row[] {
@@ -25,6 +25,7 @@ export function normalizeHome(raw: unknown): Row[] {
       const key = extra ? item.key : item.id
       if (result.some(row => rowKey(row) === key)) continue
       const row: Row = {id:item.id, visible:item.visible === true, wide:full(item.id) || item.wide === true}
+      if (item.locked === true) row.locked = true
       if (extra) row.key = key
       if (isTile(item.id)) row.options = optionsFor(item.id, item.options || {})
       if (item.point) row.point = position(item.point)
@@ -70,16 +71,16 @@ export function useHome() {
         const {id,wide,options} = row
         const key = rowKey(row)
         return isTile(id) ?
-        <div key={key} className="tile-slot" data-widget={key}>
+        <div key={key} className="tile-slot" data-widget={key} data-locked={row.locked || undefined}>
           <Suspense fallback={<Spinner />}>
-            <PersonalTile id={id} options={options!} edit={() => setEditing(key)}
+            <PersonalTile locked={row.locked} id={id} options={options!} edit={() => setEditing(key)}
               change={(next, shift) => {
                 const updated = rows.map(r => rowKey(r) === key ? {...r, options:next} : r)
                 save(shift ? place(updated,key,shift.x,shift.y) : updated)
               }} />
           </Suspense>
-        </div> : <div key={key} data-widget={key} className={wide ? 'widget-wide' : 'widget-half'}>
-        <Grab label={labels[id]}/>
+        </div> : <div key={key} data-widget={key} data-locked={row.locked || undefined} className={wide ? 'widget-wide' : 'widget-half'}>
+        {!row.locked && <Grab label={labels[id]}/>}
         {id === 'play' ? play : id === 'shelf' ? shelf : id === 'links' ?
           <div className="widget-links">
             <button className="btn" onClick={() => ctx.openContent()}>{t('Контент')}</button>

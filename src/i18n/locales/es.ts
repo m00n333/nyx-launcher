@@ -1,4 +1,7 @@
 export const dict: Record<string, string> = {
+  "Закрепить": "Fijar",
+  "Открепить": "Desfijar",
+  "Проверьте моды": "Revisa los mods",
   "Сбросить позиции": "Restablecer posiciones",
   "Прозрачность": "Transparencia",
   "Переместить": "Mover",

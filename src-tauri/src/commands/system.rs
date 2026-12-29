@@ -119,18 +119,30 @@ pub struct PageMode {
 pub fn frontend_ready(app: tauri::AppHandle) -> PageMode {
     let emergency = crate::webview_health::page_came_up();
     crate::background::replay(&app);
-    // Started with the system and still in the tray a minute later: the page has
-    // sent its start and checked for updates, the window is no longer needed.
+    // The automatic update check starts at six seconds. Give it time to start,
+    // then release the hidden page as soon as the updater is idle.
     if started_by_os() && !crate::background::reopened() {
         let h = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            use super::launcher_update::Pending;
+            use tauri::Manager;
+            tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+            while h.state::<Pending>().busy() {
+                if crate::tray::main_visible(&h) || crate::exiting() {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
             if crate::tray::available()
                 && !crate::tray::main_visible(&h)
                 && !crate::background::parked()
             {
                 let _ = h.clone().run_on_main_thread(move || {
-                    if !crate::tray::main_visible(&h) {
+                    if !crate::tray::main_visible(&h)
+                        && !crate::background::parked()
+                        && !crate::background::reopened()
+                        && !h.state::<Pending>().busy()
+                    {
                         crate::background::unload(
                             &h,
                             crate::background::Reason::Autostart,

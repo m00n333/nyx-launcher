@@ -3,7 +3,8 @@
 use super::curseforge::cf_loader_type;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 #[derive(Deserialize)]
 struct Project(
@@ -25,14 +26,53 @@ fn catalog() -> &'static [Project] {
     INDEX.get_or_init(|| serde_json::from_str(include_str!("cf_catalog.json")).unwrap_or_default())
 }
 
-// Decode the larger index only when a modpack lookup actually needs it.
-fn packs() -> &'static [Project] {
-    static PACKS: OnceLock<Vec<Project>> = OnceLock::new();
-    PACKS.get_or_init(|| {
-        let bytes = include_bytes!("cf_packs.json.gz");
-        let decoder = flate2::read::GzDecoder::new(&bytes[..]);
-        serde_json::from_reader(decoder).unwrap_or_default()
-    })
+// Keep the decoded fallback across pages, then release it after a minute of inactivity.
+// Active lookups hold an Arc, so expiry never invalidates a search in progress.
+struct PackCache {
+    projects: Arc<Vec<Project>>,
+    used: Instant,
+}
+static PACKS: Mutex<Option<PackCache>> = Mutex::new(None);
+
+fn packs() -> Arc<Vec<Project>> {
+    let mut slot = PACKS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(cache) = slot.as_mut() {
+        cache.used = Instant::now();
+        return cache.projects.clone();
+    }
+    let bytes = include_bytes!("cf_packs.json.gz");
+    let decoder = flate2::read::GzDecoder::new(&bytes[..]);
+    let projects =
+        Arc::new(serde_json::from_reader::<_, Vec<Project>>(decoder).unwrap_or_default());
+    *slot = Some(PackCache {
+        projects: projects.clone(),
+        used: Instant::now(),
+    });
+    if std::thread::Builder::new()
+        .name("nyx-pack-cache".into())
+        .spawn(expire_packs)
+        .is_err()
+    {
+        *slot = None;
+    }
+    projects
+}
+
+fn expire_packs() {
+    const TTL: Duration = Duration::from_secs(60);
+    let mut delay = TTL;
+    loop {
+        std::thread::sleep(delay);
+        let mut slot = PACKS.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(cache) = slot.as_ref() else { return };
+        delay = TTL.saturating_sub(cache.used.elapsed());
+        if delay.is_zero() {
+            let expired = slot.take();
+            drop(slot);
+            drop(expired);
+            return;
+        }
+    }
 }
 
 impl Project {
@@ -80,7 +120,13 @@ pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
     if tail == "search" {
         let class = param("classId").parse::<u32>().ok()?;
         let q = param("searchFilter").trim().to_lowercase();
-        let index = if class == 4471 { packs() } else { catalog() };
+        let pack_index;
+        let index = if class == 4471 {
+            pack_index = packs();
+            pack_index.as_slice()
+        } else {
+            catalog()
+        };
         let mut rows: Vec<_> = index
             .iter()
             .filter(|p| {
@@ -114,10 +160,13 @@ pub(super) fn lookup(path: &str, params: &[(String, String)]) -> Option<Value> {
     }
     let mut pieces = tail.split('/');
     let id = pieces.next()?.parse::<u64>().ok()?;
-    let p = catalog()
-        .iter()
-        .find(|p| p.1 == id && p.0 != 4471)
-        .or_else(|| packs().iter().find(|p| p.1 == id))?;
+    let pack_index;
+    let p = if let Some(p) = catalog().iter().find(|p| p.1 == id && p.0 != 4471) {
+        p
+    } else {
+        pack_index = packs();
+        pack_index.iter().find(|p| p.1 == id)?
+    };
     let data = match (pieces.next(), pieces.next(), pieces.next()) {
         (None, None, None) => p.info(),
         (Some("files"), None, None) => {
@@ -149,7 +198,7 @@ mod tests {
         let rows = packs();
         assert!(rows.len() > 10_000);
         let mut ids = std::collections::HashSet::new();
-        for p in rows {
+        for p in rows.iter() {
             assert!(p.0 == 4471 && ids.insert(p.1) && !p.5.is_empty());
             assert!(p
                 .5

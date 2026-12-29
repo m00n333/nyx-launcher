@@ -162,6 +162,10 @@ fn card_of(p: &Value, fallback: &str) -> ProjectCard {
 
 fn meta_remember(key: &str, card: &ProjectCard) {
     if let Ok(mut c) = meta_cache().lock() {
+        // Cards are hints only. Bound memory even after browsing thousands of projects.
+        if c.len() >= 1024 {
+            c.clear();
+        }
         c.insert(key.to_string(), card.clone());
         // key by canonical id too: lookups come in as both slug and id
         c.insert(card.meta.0.clone(), card.clone());

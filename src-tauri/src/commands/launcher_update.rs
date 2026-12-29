@@ -13,6 +13,12 @@ const LIMIT: usize = 350 * 1024 * 1024;
 #[derive(Default)]
 pub struct Pending(Mutex<Option<(Update, Option<tempfile::NamedTempFile>)>>);
 
+impl Pending {
+    pub(super) fn busy(&self) -> bool {
+        self.0.try_lock().is_err()
+    }
+}
+
 fn target() -> Result<&'static str, &'static str> {
     #[cfg(target_os = "linux")]
     {

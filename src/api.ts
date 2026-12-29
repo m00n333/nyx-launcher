@@ -248,6 +248,7 @@ export interface ContentScan {
 }
 
 export interface BuildCheck {
+  modpack: boolean
   checked: number
   issues: { kind: 'missing' | 'disabled' | 'game' | 'version' | 'loader' | 'conflict', title: string, need: string, file: string }[]
   installed: string[]

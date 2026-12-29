@@ -2263,13 +2263,17 @@ pub use readiness::{check_build, BuildCheck};
 async fn active_mods(profile: &str, bridge: bool) -> Result<Vec<LocalMeta>, String> {
     let name = profile.to_owned();
     let enabled = enabled_mod_files(profile);
-    let mut locals: Vec<LocalMeta> =
-        tauri::async_runtime::spawn_blocking(move || scan_local_meta(&name, "mod", false))
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .filter(|m| enabled.contains(&m.file_name))
-            .collect();
+    let mut locals: Vec<LocalMeta> = tauri::async_runtime::spawn_blocking(move || {
+        let mut mods = scan_local_meta(&name, "mod", false);
+        mods.retain(|m| enabled.contains(&m.file_name));
+        for m in &mut mods {
+            m.icon = String::new();
+            m.description = String::new();
+        }
+        mods
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     if bridge {
         let config = std::fs::read(profile_dir(profile).join("config/connector.json"))
             .ok()

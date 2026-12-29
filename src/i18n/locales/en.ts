@@ -1,4 +1,7 @@
 export const en: Record<string, string> = {
+  "Закрепить": "Lock",
+  "Открепить": "Unlock",
+  "Проверьте моды": "Review mods",
   "Сбросить позиции": "Reset positions",
   "Прозрачность": "Transparency",
   "Переместить": "Move",

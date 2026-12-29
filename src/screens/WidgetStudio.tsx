@@ -69,7 +69,8 @@ export default function WidgetStudio({rows, initial, labels, save, close}: Props
         </div>
         <div className="widget-list">
           {draft.map((row,i)=>{
-            const {id,visible,wide}=row
+            const {id,visible,wide,locked}=row
+            const pin = locked ? t('Открепить') : t('Закрепить')
             const key=rowKey(row), label=labels[id]+numberOf(row,draft)
             return <div key={key} className={'widget-row'+(active===key?' editing':'')}>
               <Toggle active={visible} label={label} toggle={()=>{
@@ -84,13 +85,22 @@ export default function WidgetStudio({rows, initial, labels, save, close}: Props
                 {!full(id) && !isTile(id) && visible && <button className="wide-option" aria-pressed={wide}
                   onClick={()=>setDraft(draft.map(r=>r===row?{...r,wide:!wide}:r))}>{t('Во всю ширину')}</button>}
               </div>
-              <button className="btn btn-ghost btn-sm btn-icon" title={t('Выше')} disabled={!i} onClick={()=>move(i,-1)}><IconChevronLeft size={16}/></button>
-              <button className="btn btn-ghost btn-sm btn-icon" title={t('Ниже')} disabled={i===draft.length-1} onClick={()=>move(i,1)}><IconChevronRight size={16}/></button>
+              <button className="btn btn-ghost btn-sm btn-icon widget-lock" title={pin}
+                aria-label={pin+' · '+label} aria-pressed={!!locked}
+                onClick={()=>setDraft(draft.map(r=>r===row?{...row,locked:!locked}:r))}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="11" rx="3"/>
+                  <path d={locked?'M8 10V7a4 4 0 0 1 8 0v3':'M8 10V7a4 4 0 0 1 8 0'}/>
+                  <path d="M12 14v3"/>
+                </svg>
+              </button>
+              <button className="btn btn-ghost btn-sm btn-icon" title={t('Выше')} disabled={!i || locked || draft[i-1]?.locked} onClick={()=>move(i,-1)}><IconChevronLeft size={16}/></button>
+              <button className="btn btn-ghost btn-sm btn-icon" title={t('Ниже')} disabled={i===draft.length-1 || locked || draft[i+1]?.locked} onClick={()=>move(i,1)}><IconChevronRight size={16}/></button>
             </div>
           })}
         </div>
-        <button className="btn btn-sm widget-auto" disabled={!draft.some(r=>r.point)}
-          onClick={()=>setDraft(draft.map(r=>({...r,point:undefined})))}>{t('Сбросить позиции')}</button>
+        <button className="btn btn-sm widget-auto" disabled={!draft.some(r=>r.point && !r.locked)}
+          onClick={()=>setDraft(draft.map(r=>r.locked ? r : {...r,point:undefined}))}>{t('Сбросить позиции')}</button>
       </div>
       <section className="widget-inspector">
         <div className="tile-title"><strong>{labels[selected]}{numberOf(current,draft)}</strong>

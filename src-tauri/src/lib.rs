@@ -83,6 +83,14 @@ fn on_run_event(app: &tauri::AppHandle, event: &tauri::RunEvent) {
 /// Everything that hangs on the main window itself; runs for the first one and
 /// for every window rebuilt after an unload.
 pub(crate) fn attach_main(app: &tauri::AppHandle, w: &tauri::WebviewWindow) {
+    // Nyx is a single local page. Do not retain a browser-sized history/resource cache.
+    #[cfg(target_os = "linux")]
+    let _ = w.with_webview(|webview| {
+        use webkit2gtk::{CacheModel, WebContextExt, WebViewExt};
+        if let Some(context) = webview.inner().context() {
+            context.set_cache_model(CacheModel::DocumentViewer);
+        }
+    });
     mic::allow_microphone(w);
     window_state::restore(w);
     window_state::watch(app, w);

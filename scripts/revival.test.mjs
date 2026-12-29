@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { boostPlan, boostRelease, boost } from '../src/screens/Boost'
+import { launchWarning } from '../src/screens/BuildCheck'
 import { normalizeHome } from '../src/screens/HomeWidgets'
 import { readGallery } from '../src/screens/appearance/Gallery'
 import bundled from '../themes.json'
@@ -64,4 +65,12 @@ test('The offline gallery validates its bundled themes and rejects remote images
   expect(readGallery(bundled)).toHaveLength(3)
   for (const bad of [[], [null], Array(201).fill(bundled[0]), [bundled[0], bundled[0]], [{...bundled[0],version:99}],
     [{...bundled[0],appearance:{image:'https://example.org'}}]]) expect(() => readGallery(bad)).toThrow()
+})
+
+test('pack manifest hints are advisory while disabled requirements and game mismatches remain visible', () => {
+  const report = (modpack, ...kinds) => ({modpack,issues:kinds.map(kind=>({kind}))})
+  expect(launchWarning(report(true,'missing','conflict','loader','version'))).toBe(false)
+  expect(launchWarning(report(false,'missing'))).toBe(true)
+  expect(launchWarning(report(true,'game'))).toBe(true)
+  expect(launchWarning(report(true,'disabled'))).toBe(true)
 })

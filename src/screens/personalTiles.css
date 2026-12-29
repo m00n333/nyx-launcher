@@ -101,14 +101,15 @@
 .nyx-month small { opacity: .8; }
 .nyx-month span { display: grid; place-items: center; height: 22px; width: 22px; }
 .nyx-month [aria-current] { border-radius: 50%; background: var(--tile-highlight); color: var(--tile-bg); font-weight: 700; }
-.widget-studio { display: grid; grid-template-columns: minmax(260px, 35%) minmax(0,1fr); gap: 24px; align-items: start; }
+.widget-studio { display: grid; grid-template-columns: minmax(284px, 36%) minmax(0,1fr); gap: 24px; align-items: start; }
 .widget-row, .tile-choice, .tile-colors, .tile-title, .face-options, .widget-inspector label, .widget-label label {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .widget-row { padding: 8px; min-height: 48px; border-radius: var(--radius); }
-.widget-row svg { transform: rotate(90deg); }
+.widget-row button:not(.widget-lock) svg { transform: rotate(90deg); }
+.widget-row .widget-lock[aria-pressed=true] { color: var(--accent-text-strong); background: var(--accent-soft); }
 .widget-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .widget-label button { border: 0; color: var(--text); background: transparent; padding: 6px 0; width: 100%; text-align: start; font-weight: 600; cursor: pointer; }
 .widget-label label { color: var(--text-2); font-size: 12px; margin-top: 4px; }

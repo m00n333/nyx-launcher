@@ -34,11 +34,10 @@ import {
   IconWorlds,
   NyxMark,
 } from './icons'
-import { CommandPalette, type PaletteItem } from './CommandPalette'
+import type { PaletteItem } from './CommandPalette'
 import { BuildIconView, buildIconOf, loadBuildIcons } from './BuildFace'
 import { BuildsScreen } from './screens/BuildsScreen'
 import { UpdatePrompt, useLauncherUpdate } from './screens/LauncherUpdate'
-import { WelcomeModal } from './screens/WelcomeModal'
 import { t, useLocale } from './i18n'
 
 type Tab = 'builds' | 'content' | 'modpacks' | 'accounts' | 'skins' | 'worlds' | 'servers' | 'settings'
@@ -142,6 +141,8 @@ export interface AppCtx {
 }
 
 import type { CrashReport } from './screens/CrashDialog'
+const CommandPalette = lazy(() => import('./CommandPalette').then(m => ({ default: m.CommandPalette })))
+const WelcomeModal = lazy(() => import('./screens/WelcomeModal').then(m => ({ default: m.WelcomeModal })))
 const CrashDialog = lazy(() => import('./screens/CrashDialog'))
 const ContentScreen = lazy(() => import('./screens/ContentScreen').then(m => ({ default: m.ContentScreen })))
 const ModpacksScreen = lazy(() => import('./screens/ModpacksScreen').then(m => ({ default: m.ModpacksScreen })))
@@ -429,6 +430,7 @@ export default function App() {
   const activeAcc = accounts.find((a) => a.id === activeAccount) || null
 
   const paletteItems = useMemo<PaletteItem[]>(() => {
+    if (!paletteOpen) return []
     const navItems: PaletteItem[] = NAV.flatMap((group) =>
       group.items.map((item) => {
         const hint = t(NAV_HINTS[item.id])
@@ -557,7 +559,9 @@ export default function App() {
           </Suspense>
         </div>
       </main>
-      <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
+      {paletteOpen && <Suspense fallback={<Spinner />}>
+        <CommandPalette open items={paletteItems} onClose={() => setPaletteOpen(false)} />
+      </Suspense>}
       <InstallJobsBar jobs={jobs} />
       <UpdatePrompt update={update} />
       {launch && (
@@ -595,7 +599,7 @@ export default function App() {
       {crashes.length > 0 && !welcomeOpen && !launch && <Suspense fallback={<Spinner />}>
         <CrashDialog report={crashes[0]} close={() => setCrashes(prev => prev.slice(1))} />
       </Suspense>}
-      {welcomeOpen && <WelcomeModal onDone={finishWelcome} />}
+      {welcomeOpen && <Suspense fallback={<Spinner />}><WelcomeModal onDone={finishWelcome} /></Suspense>}
       <ToastHost />
     </div>
   )

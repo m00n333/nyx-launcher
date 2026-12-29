@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react'
-import { en } from './locales/en'
 
 export const LOCALES = [
   { id: 'ru', label: 'Русский', code: 'RU' },
@@ -41,7 +40,8 @@ export type Locale = LocaleInfo['id']
 
 type Dict = Record<string, string>
 
-const lazyDicts: Record<Exclude<Locale, 'ru' | 'en'>, () => Promise<Dict>> = {
+const lazyDicts: Record<Exclude<Locale, 'ru'>, () => Promise<Dict>> = {
+  en: () => import('./locales/en').then((m) => m.en),
   uk: () => import('./locales/uk').then((m) => m.dict),
   de: () => import('./locales/de').then((m) => m.dict),
   es: () => import('./locales/es').then((m) => m.dict),
@@ -75,7 +75,7 @@ const lazyDicts: Record<Exclude<Locale, 'ru' | 'en'>, () => Promise<Dict>> = {
 }
 
 const STORAGE_KEY = 'adequate.locale'
-const loaded: Partial<Record<Locale, Dict>> = { ru: {}, en }
+const loaded: Partial<Record<Locale, Dict>> = { ru: {} }
 const listeners = new Set<() => void>()
 let current: Locale = 'ru'
 let loading: Partial<Record<Locale, Promise<void>>> = {}
@@ -96,7 +96,7 @@ function readSavedLocale(): Locale {
 
 async function ensureLoaded(locale: Locale): Promise<void> {
   if (loaded[locale]) return
-  if (locale === 'ru' || locale === 'en') return
+  if (locale === 'ru') return
   const loader = lazyDicts[locale]
   if (!loading[locale]) {
     loading[locale] = loader()
@@ -171,14 +171,14 @@ export function useLocale(): Locale {
 }
 
 /**
- * Translates a UI string. The Russian source text is the dictionary key; en is bundled
- * and other languages are lazy chunks. Missing entries safely fall back to the source.
+ * Translates a UI string. The Russian source text is the dictionary key; other languages
+ * load on demand. Missing entries safely fall back to the source.
  */
 export function t(key: string, vars?: Record<string, string | number>): string {
   let out = key
   if (current !== 'ru') {
     const table = loaded[current]
-    const translated = table?.[key] ?? en[key]
+    const translated = table?.[key]
     if (translated !== undefined) out = translated
   }
   if (vars) {

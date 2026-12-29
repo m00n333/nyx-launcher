@@ -1,6 +1,6 @@
 [package]
 name = "nyx-launcher"
-version = "0.2.8"
+version = "0.2.9"
 description = "Nyx Launcher — автономный лаунчер Minecraft"
 authors = ["Nyx Launcher contributors"]
 edition = "2021"
@@ -69,6 +69,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gio = "0.22"
+webkit2gtk = "3.1"
 
 [target.'cfg(windows)'.dependencies]
 dunce = "1"

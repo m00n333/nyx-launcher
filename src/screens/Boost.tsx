@@ -33,7 +33,7 @@ export async function boost(profile: Profile, report: (line: string) => void) {
   if (!boostPlan(loader, []).length) return report(t('Для модов нужен загрузчик'))
   const check = await checkBuild(profile.name)
   if (check.locked) return report(t('Автор запретил добавлять моды'))
-  if (check.issues.length) return report(t('Запуску мешают моды') + ' · ' + t('Проверка сборки'))
+  if (check.issues.length) return report(t('Проверьте моды') + ' · ' + t('Проверка сборки'))
   const plan = boostPlan(loader, await listContent(profile.name, 'mod'))
   if (!plan.length) return report(t('Нет модов для добавления'))
   // Resolve independently, but never race writes to the profile manifest.

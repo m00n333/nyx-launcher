@@ -18,7 +18,7 @@ const NESTED_DEPTH: u32 = 3;
 /// Bumped whenever the parser starts extracting a new field: cache entries are
 /// keyed by (size, mtime), so without it an old cache would keep answering with
 /// fields the previous version never filled in.
-const META_REV: u32 = 14;
+const META_REV: u32 = 15;
 
 /// A `breaks` entry as the mod author wrote it: which mod, and under what
 /// version range. `"breaks": {"fabric-api": "<0.144.3+26.1"}` means "needs a
@@ -492,6 +492,12 @@ fn toml_sections(text: &str) -> Vec<(String, HashMap<String, String>)> {
         .collect()
 }
 
+// A client does not resolve dependencies declared for a dedicated server.
+fn server_side(kv: &HashMap<String, String>) -> bool {
+    kv.get("side")
+        .is_some_and(|s| s.eq_ignore_ascii_case("server"))
+}
+
 /// Returns (own mod id, hard dependencies, incompatible mods). Forge marks a
 /// dependency with `mandatory`, NeoForge switched to `type`, and files in the
 /// wild carry either — a missing marker means required in both. An
@@ -507,7 +513,7 @@ fn forge_relations(text: &str) -> (String, Vec<String>, Vec<BreakRule>) {
             }
             continue;
         }
-        if !header.starts_with("dependencies.") {
+        if !header.starts_with("dependencies.") || server_side(&kv) {
             continue;
         }
         let Some(id) = kv.get("modId") else { continue };
@@ -539,7 +545,7 @@ fn forge_relations(text: &str) -> (String, Vec<String>, Vec<BreakRule>) {
 fn forge_require_ranges(text: &str) -> Vec<BreakRule> {
     let mut out: Vec<BreakRule> = vec![];
     for (header, kv) in toml_sections(text) {
-        if !header.starts_with("dependencies.") {
+        if !header.starts_with("dependencies.") || server_side(&kv) {
             continue;
         }
         let Some(id) = kv.get("modId") else { continue };
@@ -581,7 +587,7 @@ fn forge_require_ranges(text: &str) -> Vec<BreakRule> {
 fn forge_loader_range(text: &str, loader: &str) -> String {
     toml_sections(text)
         .into_iter()
-        .filter(|(header, _)| header.starts_with("dependencies."))
+        .filter(|(header, kv)| header.starts_with("dependencies.") && !server_side(kv))
         .find(|(_, kv)| {
             kv.get("modId").is_some_and(|id| id == loader)
                 && kv
@@ -597,7 +603,7 @@ fn forge_loader_range(text: &str, loader: &str) -> String {
 fn forge_game_range(text: &str) -> String {
     toml_sections(text)
         .into_iter()
-        .filter(|(header, _)| header.starts_with("dependencies."))
+        .filter(|(header, kv)| header.starts_with("dependencies.") && !server_side(kv))
         .find(|(_, kv)| {
             kv.get("modId").is_some_and(|id| id == "minecraft")
                 && kv
@@ -644,6 +650,9 @@ fn fabric_loader_range(v: &Value) -> String {
 }
 
 fn fabric_rules(v: &Value, quilt: bool) -> (Vec<String>, Vec<BreakRule>) {
+    if !quilt && v["environment"] == "server" {
+        return Default::default();
+    }
     let root = if quilt { &v["quilt_loader"] } else { v };
     (id_list(&root["depends"], true), break_list(&root["breaks"]))
 }
@@ -657,6 +666,13 @@ fn loader_relations(jar: &mut Jar) -> Vec<LoaderRelations> {
         let Some(v) = entry_text(jar, file).and_then(|t| lenient_json(&t)) else {
             continue;
         };
+        if !quilt && v["environment"] == "server" {
+            out.push(LoaderRelations {
+                loader: "fabric".into(),
+                ..Default::default()
+            });
+            continue;
+        }
         let (requires, breaks) = fabric_rules(&v, quilt);
         let loader_range = if quilt {
             String::new()
@@ -1139,31 +1155,34 @@ fn rescan(
     kind: &str,
     force: bool,
 ) -> MetaScan {
-    let mut fresh: Vec<LocalMeta> = vec![];
+    // Move hits out of the index. On a warm scan no icons or manifests need a second copy.
+    let mut fresh = Vec::with_capacity(files.len());
+    let mut all = Vec::new();
+    let mut index = HashMap::with_capacity(cached.len());
     let mut changed = false;
+    for entry in cached {
+        if entry.kind != kind {
+            all.push(entry);
+        } else if index.insert(entry.file_name.clone(), entry).is_some() {
+            changed = true;
+        }
+    }
     for (name, path) in files {
         let (size, mtime) = file_stamp(path);
-        let hit = cached.iter().find(|c| {
-            c.kind == kind
-                && &c.file_name == name
-                && c.size == size
-                && c.mtime == mtime
-                && c.meta_rev == META_REV
-        });
-        match hit {
-            Some(c) if !force => fresh.push(c.clone()),
+        match index.remove(name) {
+            Some(c) if !force && c.size == size && c.mtime == mtime && c.meta_rev == META_REV => {
+                fresh.push(c)
+            }
             _ => {
                 changed = true;
                 fresh.push(read_file_meta(path, kind, name));
             }
         }
     }
-    // A file that left the folder, or a duplicate entry, is also a change.
-    if cached.iter().filter(|c| c.kind == kind).count() != fresh.len() {
-        changed = true;
+    changed |= !index.is_empty();
+    if changed {
+        all.extend(fresh.iter().cloned());
     }
-    let mut all: Vec<LocalMeta> = cached.into_iter().filter(|c| c.kind != kind).collect();
-    all.extend(fresh.iter().cloned());
     MetaScan {
         fresh,
         all,
@@ -1736,6 +1755,25 @@ versionRange=\"[21.0,)\"
 
     /// The resolver only ever sees what this parser extracts: a dependency it
     /// misses is a build that starts and crashes with no warning shown.
+    #[test]
+    fn client_ignores_server_only_mod_requirements() {
+        let toml = r#"[[dependencies.demo]]
+modId="serverlib"
+mandatory=true
+versionRange="[4,)"
+side="SERVER"
+[[dependencies.demo]]
+modId="clientlib"
+mandatory=true
+side="CLIENT"
+"#;
+        assert_eq!(forge_relations(toml).1, ["clientlib"]);
+        assert!(forge_require_ranges(toml).is_empty());
+        let v = serde_json::json!({"environment":"server","depends":{"serverlib":"*"},"breaks":{"demo":"*"}});
+        let (requires, breaks) = fabric_rules(&v, false);
+        assert!(requires.is_empty() && breaks.is_empty());
+    }
+
     #[test]
     fn fabric_relations_are_read_and_environment_ids_dropped() {
         let jar = tmp("fabric-deps.jar");

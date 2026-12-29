@@ -8,6 +8,7 @@ pub struct BuildCheck {
     issues: Vec<ModProblem>,
     installed: Vec<String>,
     locked: bool,
+    modpack: bool,
 }
 
 fn inspect(
@@ -56,7 +57,11 @@ fn inspect(
             if let Some(other) = mods.iter().find(|o| {
                 o.file_name != m.file_name
                     && answers_for(o, &rule.id)
-                    && version_satisfies(&o.version, &rule.range)
+                    // An embedded library or alias has no known version of its own.
+                    && (rule.range == "*" || (o.mod_id == rule.id
+                        && o.version.starts_with(|c: char| c.is_ascii_digit())
+                        && (exact_range(&rule.range) || rule.range.starts_with(['[', '(']))
+                        && version_satisfies(&o.version, &rule.range)))
             }) {
                 add(
                     "conflict",
@@ -87,6 +92,9 @@ pub async fn check_build(profile: &str, repair: bool) -> Result<BuildCheck, Stri
     let runs: Vec<_> = std::iter::once(ctx.loader_id.clone())
         .chain(ctx.bridge.iter().cloned())
         .collect();
+    let modpack = modpack_info(profile)["slug"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty());
     let mut attempted = HashSet::new();
     let mut installed = Vec::new();
     loop {
@@ -98,6 +106,7 @@ pub async fn check_build(profile: &str, repair: bool) -> Result<BuildCheck, Stri
             &build.version,
             build.loader_version.as_deref(),
         );
+        report.modpack = modpack;
         report.locked = refuse_author_locked(profile, "mod").is_err();
         let off = kept_off_mod_ids(profile);
         let removed = removed_mod_ids(profile);
@@ -186,6 +195,25 @@ mod tests {
         b.provides.push("lib".into());
         assert!(inspect(&[a, b], &runs, "1.21.4", None).issues.is_empty());
     }
+    #[test]
+    fn embedded_library_does_not_inherit_the_container_version() {
+        let mut a = jar("a");
+        let mut b = jar("bundle");
+        b.provides.push("embedded".into());
+        a.breaks.push(BreakRule {
+            id: "embedded".into(),
+            range: "<2".into(),
+        });
+        let mut mods = [a, b];
+        let runs = ["fabric".into()];
+        assert!(inspect(&mods, &runs, "1.21", None).issues.is_empty());
+        mods[0].breaks[0].range = "*".into();
+        assert_eq!(
+            inspect(&mods, &runs, "1.21", None).issues[0].kind,
+            "conflict"
+        );
+    }
+
     #[test]
     fn readiness_reports_loader_conflicts_and_versions() {
         let mut a = jar("a");

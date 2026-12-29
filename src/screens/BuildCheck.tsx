@@ -15,6 +15,13 @@ function reason(kind: BuildCheck['issues'][number]['kind']) {
   }
 }
 
+// Curated packs can supply libraries outside the top-level mod list. Keep uncertain
+// findings in the dialog, including missing IDs, without claiming the pack cannot start.
+export function launchWarning(report?: BuildCheck) {
+  return report?.issues.some(({kind}) => kind === 'game' || kind === 'disabled'
+    || (kind === 'missing' && !report.modpack)) ?? false
+}
+
 export function useBuildCheck(profile: Profile | null, busy: boolean, account: boolean, installing: boolean) {
   const name = profile?.name
   const loader = profile && loaderId(profile)
@@ -25,11 +32,12 @@ export function useBuildCheck(profile: Profile | null, busy: boolean, account: b
   const seq = useRef(0)
   const current = state?.key === key ? state : undefined
   const report = current?.report
-  const problem = !!report?.issues.length
-  const ready = !!report && !problem && account && !busy && !installing && !current?.repairing
+  const advisory = !!report?.issues.length
+  const problem = launchWarning(report)
+  const ready = !!report && !advisory && account && !busy && !installing && !current?.repairing
   const open = opened === key && !!name
   const status = installing || current?.repairing ? t('Загрузка…') : current?.error ? t('Проверка не удалась')
-    : !report ? t('Проверяем моды…') : problem ? t('Запуску мешают моды')
+    : !report ? t('Проверяем моды…') : problem ? t('Запуску мешают моды') : advisory ? t('Проверьте моды')
       : account ? t('готова к запуску') : t('Нужен аккаунт')
 
   useEffect(() => {
@@ -93,7 +101,7 @@ export function useBuildCheck(profile: Profile | null, busy: boolean, account: b
           <div>{reason(issue.kind)} · {issue.need}</div>
           {issue.file && <small>{issue.file}</small>}
         </div>)}
-        {!pending && !problem && <div>{t('По данным модов препятствий для запуска нет.')}</div>}
+        {!pending && !advisory && <div>{t('По данным модов препятствий для запуска нет.')}</div>}
       </>}
     </div>
   </Modal>

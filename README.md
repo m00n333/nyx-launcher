@@ -27,11 +27,13 @@ In **Modpacks → CurseForge**, change the sort order or select **Backup catalog
 - **Builds → Widgets** lets you reorder or hide sections, add play time, active mod and server counts, and shortcuts. The layout stays on your device.
 - After a crash, Nyx displays the available diagnosis and suggests fixes.
 
-## Widgets · 0.2.8
+## Widgets · 0.2.9
+
+In **Widgets**, select the lock beside a block and save. Locked blocks resist accidental dragging and resizing on the home screen. Guides align edges and centers as you drag unlocked blocks. Hold **Shift** to skip snapping.
 
 Open **Builds → Widgets**. Use the switches to show or hide blocks. Select **+ Clock** or **+ Photo** to add another instance with its own settings. Select **Save** to apply your edits.
 
-Drag clocks, photos and the calendar directly on the home screen. Move other sections by their top handle. Drag the circular handles to resize. Position and size save immediately. If widgets overlap, choose **Widgets → Reset positions → Save** to restore automatic placement while keeping your photos, colors and time zones.
+Drag clocks, photos and the calendar directly on the home screen. Move other sections by their top handle. Drag the circular handles to resize. Position and size save immediately. If unlocked widgets overlap, choose **Widgets → Reset positions → Save** to restore automatic placement while keeping your photos, colors and time zones.
 
 - **Clock** offers five background-free styles including Nyx, Material You, Stretch, Glass and Mono. Glass adds adjustable transparency. Customize color, date and digit weight separately.
 - **Time zone** defaults to UTC. Search for a city or a fixed UTC offset and choose a zone for each widget.
