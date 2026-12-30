@@ -396,6 +396,7 @@ export const en: Record<string, string> = {
   "Анимации": "Animations",
   "Боковое меню и карточки сборок": "Sidebar and build cards",
   "Верхнее меню и панорама с быстрым запуском": "Top menu and a panoramic launch panel",
+  "Оттенки акцента и волны при нажатии": "Accent tones and ripples on press",
   "Спутники на орбите и плавные переходы": "Orbiting moons and smooth transitions",
   "Предыдущая сборка": "Previous build",
   "Следующая сборка": "Next build",

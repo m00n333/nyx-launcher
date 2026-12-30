@@ -6679,10 +6679,16 @@ html[data-cards='list'] .texture-actions {
 
 /* ============================================================ interface styles */
 
+.style-picker { container-type: inline-size; }
 .style-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+
+@container (max-width: 755px) {
+  .style-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .style-tile .style-sample { max-height: 100px; }
 }
 
 .style-option {
@@ -7429,4 +7435,158 @@ button.widget-stat:hover { border-color: var(--accent); }
   color: var(--text-2);
   background: var(--surface-3);
   border: 1px solid var(--line-strong);
+}
+
+/* Material You. Surface tones follow the saved accent in applyAppearance. */
+html[data-ui-style="material"] {
+  --material-ease: cubic-bezier(.2, 0, 0, 1);
+  --material-container: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  --radius-xl: calc(var(--radius) * 2.4);
+}
+html[data-ui-style="material"] :is(.rail, .hero-build, .first-run, .section, .modal, .palette) {
+  --stroke: transparent;
+  border-radius: var(--radius-xl);
+}
+html[data-ui-style="material"] :is(.rail, .hero-build, .first-run, .first-run-art) {
+  box-shadow: none;
+}
+html[data-ui-style="material"] :is(.rail-num, .hero-tag, .hero-watermark) { display: none; }
+html[data-ui-style="material"] .rail-nav { gap: 16px; }
+html[data-ui-style="material"] .rail-group { gap: 4px; }
+html[data-ui-style="material"] .rail-item { gap: 12px; }
+html[data-ui-style="material"] .rail-item.active {
+  background: transparent;
+  font-weight: 700;
+}
+html[data-ui-style="material"] .rail-item.active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--rail-active);
+  border-radius: inherit;
+}
+html[data-ui-style="material"] :is(.rail-search, .rail-account, .rail-add, .tabs, .tab,
+  .segmented, .segmented-option, .tool-btn, .btn:not(.play-cta), .badge) {
+  border-radius: 100px;
+}
+:where(html[data-ui-style="material"]) :where(.btn, .tool-btn, .tab, .segmented-option, .rail-search) {
+  position: relative;
+}
+html[data-ui-style="material"] :is(.tab.active, .segmented-option.active,
+  .alignment-choice input:checked + .segmented-option, .hero-settings:not(:hover), .palette-item.active) {
+  --stroke: transparent;
+  color: var(--text);
+  background: var(--material-container);
+  box-shadow: none;
+}
+html[data-ui-style="material"] :is(.input, .version-toggle, .path-box, .palette-item) {
+  border-radius: var(--radius);
+}
+html[data-ui-style="material"] :is(.hero-art, .first-run-art) {
+  border: none;
+  background: transparent;
+  padding: 16px;
+}
+.material-moon { width: min(100%, 300px); height: auto; display: block; }
+@media (min-width: 640px) and (max-width: 980px) {
+  html[data-ui-style="material"] .hero-build {
+    grid-template-columns: minmax(0, 1fr) 34%;
+    grid-template-rows: 1fr auto;
+  }
+  html[data-ui-style="material"] .hero-art { padding-inline-start: 0; }
+}
+@media (max-width: 639px) {
+  html[data-ui-style="material"] .hero-art { min-height: 0; padding: 0 16px 16px; }
+  .material-moon { max-width: 136px; }
+}
+html[data-ui-style="material"] .hero-tools {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border-top: 0;
+  padding: 12px 16px;
+}
+html[data-ui-style="material"] .tool-btn { padding-inline: 8px; }
+html[data-ui-style="material"] .hero-tool-end { margin-inline-start: 0; }
+html[data-ui-style="material"] .build-card {
+  border-radius: calc(var(--radius) * 1.8);
+  padding: 16px;
+}
+html[data-ui-style="material"] .build-card:not(.selected):not(:hover):not(.build-card-new) {
+  --stroke: transparent;
+}
+html[data-ui-style="material"] .build-card.selected {
+  --stroke: var(--accent-line);
+  background: var(--material-container);
+}
+html[data-ui-style="material"] .build-card-glyph { border-radius: 50%; }
+html[data-ui-style="material"] .hero-play.play-cta { box-shadow: none; }
+html[data-ui-style="material"] .style-tile { border-radius: calc(var(--radius) * 1.6); }
+html[data-ui-style="material"] .style-sample { border-radius: max(0px, calc(var(--radius) * 1.6 - 9px)); }
+html[data-ui-style="material"] .style-option input:checked + .style-tile {
+  background: var(--material-container);
+  border-color: var(--accent);
+}
+.material-press {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+}
+.material-press > span { position: absolute; border-radius: 50%; background: currentColor; }
+
+@keyframes material-enter {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes material-open {
+  from { opacity: 0; transform: translateY(6px) scale(.96); }
+}
+@keyframes material-select {
+  from { transform: scaleX(.68); opacity: .35; }
+}
+@keyframes material-turn {
+  from { transform: rotate(-28deg) scale(.78); }
+}
+@keyframes material-spark {
+  from { transform: scale(.2) rotate(-35deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ui-style="material"] .workspace-view,
+  html[data-ui-style="material"] .hero-title span {
+    animation: material-enter 320ms var(--material-ease) backwards;
+  }
+  html[data-ui-style="material"] :is(.modal, .palette, .catalog-sort-menu, .version-panel) {
+    animation: material-open 270ms var(--material-ease) backwards;
+  }
+  html[data-ui-style="material"] .rail-item.active::before {
+    animation: material-select 280ms var(--material-ease);
+  }
+  html[data-ui-style="material"] :is(.rail-item.active .rail-icon, .style-name svg,
+      .build-card.selected .build-card-glyph, input[type="checkbox"]:checked:not(.sr-only)) {
+    animation: material-turn 240ms var(--material-ease);
+  }
+  html[data-ui-style="material"] :is(.btn, .tool-btn, .tab, .segmented-option, .build-card, .rail-item) {
+    transition: color 160ms ease, background-color 200ms ease, transform 180ms var(--material-ease),
+      border-radius 220ms var(--material-ease), --stroke 160ms ease;
+  }
+  html[data-ui-style="material"] :is(.btn, .tool-btn, .tab, .segmented-option, .build-card, .rail-item):enabled:active {
+    transform: scale(.97);
+    border-radius: var(--radius);
+  }
+  html[data-ui-style="material"] .play-cta-emblem { transition: transform 230ms var(--material-ease); }
+  html[data-ui-style="material"] .play-cta:enabled:not(.is-stop):not(.is-launching):hover .play-cta-emblem {
+    transform: translateX(3px);
+  }
+  .material-moon .moon-petals,
+  .style-option:is(:hover, :focus-within) .sample-moon .moon-petals {
+    transform-origin: center;
+    animation: material-turn 650ms cubic-bezier(.2, 0, 0, 1);
+  }
+  .material-moon .moon-spark,
+  .style-option:is(:hover, :focus-within) .sample-moon .moon-spark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: material-spark 420ms 120ms cubic-bezier(.2, 0, 0, 1) backwards;
+  }
 }

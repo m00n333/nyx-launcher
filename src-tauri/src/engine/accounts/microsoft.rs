@@ -10,8 +10,6 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-// Keep the Prism registration and loopback address until Nyx has Minecraft API access.
-const PRISM_CLIENT_ID: &str = "c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb";
 // Public Entra application registration. No secret is needed for desktop PKCE.
 const NYX_CLIENT_ID: &str = "6e068304-87c0-45b3-abfa-7907d28f23dd";
 
@@ -45,7 +43,7 @@ pub(crate) fn ms_client_id() -> Result<String, String> {
             return Ok(configured_client(v));
         }
     }
-    Ok(PRISM_CLIENT_ID.to_string())
+    Ok(NYX_CLIENT_ID.to_string())
 }
 
 struct BrowserFlow {
@@ -72,13 +70,8 @@ fn code_challenge(verifier: &str) -> String {
 }
 
 // Entra's desktop platform registers http://localhost without a fixed port.
-fn browser_redirect(client_id: &str, port: u16) -> String {
-    let host = if client_id.eq_ignore_ascii_case(PRISM_CLIENT_ID) {
-        "127.0.0.1"
-    } else {
-        "localhost"
-    };
-    format!("http://{host}:{port}/")
+fn browser_redirect(port: u16) -> String {
+    format!("http://localhost:{port}/")
 }
 
 /// Starts the browser authorization-code flow with PKCE. The browser returns
@@ -90,7 +83,7 @@ pub async fn ms_device_start() -> Result<Value, String> {
         .await
         .map_err(|e| format!("Не удалось открыть порт для входа Microsoft: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let redirect_uri = browser_redirect(&client_id, port);
+    let redirect_uri = browser_redirect(port);
     let state = random_url_token(32)?;
     let verifier = random_url_token(48)?;
     let challenge = code_challenge(&verifier);
@@ -665,7 +658,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[tokio::test]
-    async fn default_sign_in_preserves_prism_registration() {
+    async fn default_sign_in_uses_nyx_registration() {
         let start = ms_device_start().await.unwrap();
         let uri = url::Url::parse(start["verification_uri"].as_str().unwrap()).unwrap();
         let pairs = uri.query_pairs().collect::<HashMap<_, _>>();
@@ -677,8 +670,8 @@ mod tests {
             && option_env!("NYX_MS_CLIENT_ID").is_none()
             && option_env!("ADEQUATE_MS_CLIENT_ID").is_none()
         {
-            assert_eq!(pairs["client_id"], PRISM_CLIENT_ID);
-            assert!(pairs["redirect_uri"].starts_with("http://127.0.0.1:"));
+            assert_eq!(pairs["client_id"], "6e068304-87c0-45b3-abfa-7907d28f23dd");
+            assert!(pairs["redirect_uri"].starts_with("http://localhost:"));
         }
         assert_eq!(pairs["code_challenge_method"], "S256");
         assert!(!pairs.contains_key("client_secret"));
@@ -686,14 +679,14 @@ mod tests {
 
     #[test]
     fn redirect_uses_the_registered_desktop_host_and_ephemeral_port() {
-        assert_eq!(
-            browser_redirect(&configured_client("nyx"), 47123),
-            "http://localhost:47123/"
-        );
-        assert_eq!(
-            browser_redirect(PRISM_CLIENT_ID, 49100),
-            "http://127.0.0.1:49100/"
-        );
+        assert_eq!(browser_redirect(47123), "http://localhost:47123/");
+        assert_eq!(browser_redirect(49100), "http://localhost:49100/");
+    }
+
+    #[test]
+    fn registration_alias_and_custom_client_are_supported() {
+        assert_eq!(configured_client("nyx"), NYX_CLIENT_ID);
+        assert_eq!(configured_client("my-client"), "my-client");
     }
 
     #[tokio::test]

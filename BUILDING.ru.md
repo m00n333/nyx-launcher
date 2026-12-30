@@ -88,7 +88,7 @@ NYX_RELEASE_DIR="$PWD/installers/v0.1.3" cargo test --manifest-path src-tauri/Ca
 ```
 
 Чтобы использовать своё приложение Microsoft Entra ID (Azure)
-для входа, задай `NYX_MS_CLIENT_ID` при сборке или в окружении (старое имя `ADEQUATE_MS_CLIENT_ID` всё ещё принимается как запасной вариант); без них используется публичный client ID Prism Launcher.
+для входа, задай `NYX_MS_CLIENT_ID` при сборке или в окружении (старое имя `ADEQUATE_MS_CLIENT_ID` всё ещё принимается как запасной вариант). По умолчанию используется публичный client ID Nyx Launcher.
 
 Для собственной регистрации выбери платформу «Мобильные и классические приложения» и укажи
 `http://localhost` без порта. Nyx выбирает свободный локальный порт при входе и использует PKCE.

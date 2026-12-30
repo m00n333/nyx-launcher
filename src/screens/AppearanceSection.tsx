@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { errorText } from '../api'
 import { t } from '../i18n'
+import { MaterialMoon } from '../StarScene'
 import { IconCheck, IconDownload, IconRefresh, IconUpload } from '../icons'
 import { Modal, toast } from '../ui'
 import {
@@ -30,6 +31,7 @@ const STYLES: { id: InterfaceStyle; name: string; description: string }[] = [
   { id: 'standard', name: 'Стандартный', description: 'Боковое меню и карточки сборок' },
   { id: 'game', name: 'Игра', description: 'Верхнее меню и панорама с быстрым запуском' },
   { id: 'motion', name: 'Анимации', description: 'Спутники на орбите и плавные переходы' },
+  { id: 'material', name: 'Material You', description: 'Оттенки акцента и волны при нажатии' },
 ]
 
 function StyleSample({ id }: { id: InterfaceStyle }) {
@@ -38,7 +40,18 @@ function StyleSample({ id }: { id: InterfaceStyle }) {
   return (
     <svg className="style-sample" viewBox="0 0 220 104" aria-hidden="true" focusable="false">
       <rect width="220" height="104" fill="var(--bg)" />
-      {game ? (
+      {id === 'material' ? (
+        <>
+          <rect x="6" y="6" width="46" height="92" rx="12" fill="var(--surface-2)" />
+          <rect x="10" y="22" width="38" height="13" rx="7" fill="var(--accent)" />
+          <path d="M15 14h16m-16 30h25m-25 11h20m-20 11h26" stroke="var(--muted)" strokeWidth="3" strokeLinecap="round" />
+          <rect x="59" y="18" width="155" height="56" rx="14" fill="var(--surface-2)" />
+          <path d="M73 33h44" stroke="var(--text)" strokeWidth="5" strokeLinecap="round" />
+          <rect x="70" y="46" width="45" height="15" rx="8" fill="var(--accent)" />
+          <MaterialMoon sample />
+          {[59, 112, 165].map(x => <rect key={x} x={x} y="79" width="49" height="19" rx="8" fill="var(--surface-3)" />)}
+        </>
+      ) : game ? (
         <>
           <rect x="7" y="6" width="206" height="14" rx="4" fill="var(--rail)" />
           <circle cx="15" cy="13" r="3" fill="var(--rail-text)" />

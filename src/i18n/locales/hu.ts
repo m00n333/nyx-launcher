@@ -396,6 +396,7 @@ export const dict: Record<string, string> = {
   "Анимации": "Animációk",
   "Боковое меню и карточки сборок": "Sidebar és build kártyák",
   "Верхнее меню и панорама с быстрым запуском": "Felső menü és panoráma indítópanel",
+  "Оттенки акцента и волны при нажатии": "Kiemelőszínek és hullámok kattintáskor",
   "Спутники на орбите и плавные переходы": "Keringő holdak és sima átmenetek",
   "Предыдущая сборка": "Előző példány",
   "Следующая сборка": "Következő példány",

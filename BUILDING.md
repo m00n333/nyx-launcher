@@ -89,7 +89,7 @@ NYX_RELEASE_DIR="$PWD/installers/v0.1.3" cargo test --manifest-path src-tauri/Ca
 
 To use your own Azure application
 registration for Microsoft sign-in, set `NYX_MS_CLIENT_ID` at build time or in the environment
-(the legacy `ADEQUATE_MS_CLIENT_ID` name is still accepted as a fallback); otherwise Nyx uses the public client ID of Prism Launcher.
+(the legacy `ADEQUATE_MS_CLIENT_ID` name is still accepted as a fallback). The default is the public client ID of Nyx Launcher.
 
 For your own registration, select Mobile and desktop applications and add `http://localhost`
 without a port. Nyx chooses a free loopback port and uses PKCE. No client secret is needed.

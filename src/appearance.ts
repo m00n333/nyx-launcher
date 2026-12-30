@@ -4,7 +4,7 @@ export type SkinId = 'paper' | 'graphite' | 'midnight' | 'cyberpunk' | 'aurora' 
 export type BgMode = 'none' | 'gradient' | 'image'
 export type Density = 'compact' | 'standard' | 'spacious'
 export type Alignment = 'left' | 'center' | 'right'
-export type InterfaceStyle = 'standard' | 'game' | 'motion'
+export type InterfaceStyle = 'standard' | 'game' | 'motion' | 'material'
 export type SidebarMode = 'full' | 'compact'
 export type CardsMode = 'grid' | 'list'
 export type BorderWidth = 0 | 1 | 2
@@ -371,7 +371,7 @@ export function normalizeAppearance(raw: unknown): Appearance {
     playLook: src.playLook === 'solid' || src.playLook === 'gradient' ? src.playLook : 'orbit',
     playIcon: src.playIcon !== false,
     winter: src.winter === true,
-    uiStyle: uiStyle === 'game' || uiStyle === 'motion' ? uiStyle : DEFAULT_APPEARANCE.uiStyle,
+    uiStyle: uiStyle === 'game' || uiStyle === 'motion' || uiStyle === 'material' ? uiStyle : DEFAULT_APPEARANCE.uiStyle,
     skin,
     accent,
     bgMode,
@@ -456,8 +456,12 @@ export function applyAppearance(input: Appearance): void {
   delete root.dataset.theme
 
   const skin = SKINS.find((s) => s.id === a.skin) || SKINS[0]
-  const { bg, panel, text } = effectiveColors(a)
+  const { bg: base, panel: surface, text } = effectiveColors(a)
   const accent = a.accent
+  // Derive tones at render time so switching styles never rewrites the user's palette.
+  const material = a.uiStyle === 'material'
+  const bg = material && !a.bgColor ? mix(base, accent, .045) : base
+  const panel = material && !a.panelColor ? mix(surface, accent, .085) : surface
 
   const panelOpacity = clamp(a.panelOpacity, 50, 100) / 100
   const borderOpacity = clamp(a.borderOpacity, 0, 30)
@@ -477,14 +481,15 @@ export function applyAppearance(input: Appearance): void {
 
   // The navigation rail is always an ink block: deep dark on light themes, deeper than
   // the window on dark themes. Text on it is derived from the same palette.
-  const railBg = lightPage ? mix(text, '#0b0b0e', 0.04) : mix(bg, '#000000', 0.32)
+  const railBg = material ? mix(panel, accent, .04) : lightPage ? mix(text, '#0b0b0e', 0.04) : mix(bg, '#000000', 0.32)
   const railDark = luminance(railBg) < 0.35
-  const railText = railDark
+  const railText = material ? text : railDark
     ? lightPage
       ? mix(panel, '#ffffff', 0.5)
       : mix(text, '#ffffff', 0.12)
     : mix(panel, '#000000', 0.85)
 
+  const activeRail = a.navActive ?? (material ? mix(railBg, accent, .24) : accent)
   const play = a.playColor ?? accent
   const playInk = accentInk(play)
   const nav = a.navColor ?? railBg
@@ -495,12 +500,12 @@ export function applyAppearance(input: Appearance): void {
     '--nav-active-ink': accentInk(a.navActive ?? accent),
     '--nav-ink': navText,
     '--nav-muted': mix(navText, nav, .32),
-    '--nav-radius': a.navRadius === null ? 'calc(var(--radius-sm) + 2px)' : px(a.navRadius),
+    '--nav-radius': a.navRadius === null ? (material ? '100px' : 'calc(var(--radius-sm) + 2px)') : px(a.navRadius),
     '--nav-icon': px(a.navIcon),
     '--play-color': play,
     '--play-ink': playInk,
     '--play-tone': mix(play, playInk === DARK_INK ? '#ffffff' : '#000000', .27),
-    '--play-radius': a.playRadius === null ? 'var(--radius)' : px(a.playRadius),
+    '--play-radius': a.playRadius === null ? (material ? '100px' : 'var(--radius)') : px(a.playRadius),
     '--play-height': a.playHeight === null ? 'calc(var(--control-h) + 16px)' : px(a.playHeight),
     '--menu-align': a.menuAlign,
     '--actions-align': a.actionsAlign === 'center' ? 'center' : a.actionsAlign === 'right' ? 'flex-end' : 'flex-start',
@@ -511,11 +516,11 @@ export function applyAppearance(input: Appearance): void {
     '--rail-faint': mix(railText, railBg, 0.5),
     '--rail-line': rgba(railText, 0.14),
     '--rail-hover': rgba(railText, 0.08),
-    '--rail-active': a.navActive ?? accent,
-    '--rail-active-ink': accentInk(a.navActive ?? accent),
+    '--rail-active': activeRail,
+    '--rail-active-ink': accentInk(activeRail),
 
     '--bg': bg,
-    '--bg-default': skin.bgDefault,
+    '--bg-default': material ? 'none' : skin.bgDefault,
     '--surface': rgba(panel, panelOpacity),
     '--surface-2': rgba(mix(panel, text, 0.06), panelOpacity),
     '--surface-3': rgba(mix(panel, text, 0.12), panelOpacity),

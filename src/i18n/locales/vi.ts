@@ -396,6 +396,7 @@ export const dict: Record<string, string> = {
   "Анимации": "Hoạt hình",
   "Боковое меню и карточки сборок": "Thanh bên và thẻ xây dựng",
   "Верхнее меню и панорама с быстрым запуском": "Menu trên cùng và bảng khởi chạy toàn cảnh",
+  "Оттенки акцента и волны при нажатии": "Sắc độ màu nhấn và gợn sóng khi nhấn",
   "Спутники на орбите и плавные переходы": "Các mặt trăng quay quanh và chuyển tiếp suôn sẻ",
   "Предыдущая сборка": "Bản chơi trước",
   "Следующая сборка": "Bản chơi tiếp theo",

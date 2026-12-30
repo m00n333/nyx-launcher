@@ -13,7 +13,7 @@ Create instances, install mods and manage game versions. Nyx has no built-in sto
 - Java runtime detection, download and management.
 - Skins and capes for Microsoft accounts.
 - Worlds, servers and per-profile settings (memory, Java, JVM arguments).
-- 32 interface languages, six color themes and three interface styles.
+- 32 interface languages, six color themes and four interface styles. Choose Material You in Settings → Styles for accent-tinted panels and ripple effects.
 - In **0.1.5 “4 N”**, Nyx can fetch Modrinth and CurseForge files in parallel ranges. After an interruption it tries to resume the download and checks the file against the catalog digest when available.
 - Open **Settings → Appearance → Buttons** to customize navigation colors, icons and the Play button's height, corners and fill. Theme exports include these settings.
 
@@ -78,7 +78,7 @@ To build release bundles for Windows, macOS and Linux in containers without host
 
 ## Microsoft sign-in
 
-To test the Nyx Launcher registration on Linux, run `NYX_MS_CLIENT_ID=nyx nyx-launcher`. Sign-in may fail until Minecraft Java API approval. Microsoft uses the Prism Launcher registration by default. Only enter your password on the Microsoft website. Offline profiles remain available.
+Microsoft sign-in now uses the Nyx Launcher registration. After updating from an older version, you may need to sign in again. Enter your password only on the Microsoft website. Ely.by and offline profiles remain available.
 
 ## Updates
 

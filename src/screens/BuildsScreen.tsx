@@ -34,7 +34,7 @@ import {
   type BuildIcon,
   type BuildIconOverrides,
 } from '../BuildFace'
-import { NightScene, OrbitScene, StarScene } from '../StarScene'
+import { MaterialMoon, NightScene, OrbitScene, StarScene } from '../StarScene'
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -71,6 +71,7 @@ const Scene = memo(function Scene({ profile }: { profile?: string }) {
     observer.observe(root, { attributes: true, attributeFilter: ['data-ui-style'] })
     return () => observer.disconnect()
   }, [root])
+  if (style === 'material') return <MaterialMoon key={profile} />
   if (style === 'game') return <NightScene />
   if (style === 'motion') return <OrbitScene profile={profile} />
   return profile ? <div className="hero-art-stage" aria-hidden="true"><StarScene /></div>

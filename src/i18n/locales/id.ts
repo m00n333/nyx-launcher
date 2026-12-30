@@ -396,6 +396,7 @@ export const dict: Record<string, string> = {
   "Анимации": "Animasi",
   "Боковое меню и карточки сборок": "Bilah sisi dan buat kartu",
   "Верхнее меню и панорама с быстрым запуском": "Menu atas dan panel peluncuran panorama",
+  "Оттенки акцента и волны при нажатии": "Nuansa warna aksen dan riak saat ditekan",
   "Спутники на орбите и плавные переходы": "Mengorbit bulan dan transisi yang mulus",
   "Предыдущая сборка": "Instans sebelumnya",
   "Следующая сборка": "Instans berikutnya",

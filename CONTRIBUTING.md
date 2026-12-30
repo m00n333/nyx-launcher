@@ -69,7 +69,7 @@ placeholders, and requests to third-party APIs fail on CORS. In the
 app they go through Rust core commands. To check anything that
 touches installation, starting the game, paths or secrets, you need `bun run tauri dev`.
 
-Microsoft sign-in defaults to the public client ID of Prism Launcher.
+Microsoft sign-in defaults to the public client ID of Nyx Launcher.
 Set `NYX_MS_CLIENT_ID` at build time or at runtime to use your own registration.
 
 ## What to run before a pull request

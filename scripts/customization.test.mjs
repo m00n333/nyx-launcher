@@ -8,6 +8,15 @@ test('legacy themes inherit controls and keep their original style', () => {
   expect(theme).toMatchObject({ ...BUTTON_DEFAULTS, uiStyle: 'motion', radius: 15 })
 })
 
+test('Material You round-trips with custom controls and preserves the other styles', () => {
+  for (const uiStyle of ['standard', 'game', 'motion', 'material']) {
+    const a = normalizeAppearance({ uiStyle, skin: 'paper', accent: '#6253ba', playRadius: 9, navRadius: 0 })
+    expect(a.uiStyle).toBe(uiStyle)
+    expect(parseThemeFile(serializeTheme(a))).toEqual(a)
+  }
+  expect(normalizeAppearance({ uiStyle: 'unknown' }).uiStyle).toBe('standard')
+})
+
 test('custom controls survive theme export and reset independently', () => {
   const a = normalizeAppearance({ skin: 'aurora', navColor: '#102030', playIcon: false, playLook: 'gradient', playHeight: 72, navRadius: 24, playColor: '#123456' })
   expect(parseThemeFile(serializeTheme(a))).toEqual(a)

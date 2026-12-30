@@ -152,6 +152,33 @@ const WorldsScreen = lazy(() => import('./screens/WorldsScreen').then(m => ({ de
 const ServersScreen = lazy(() => import('./screens/ServersScreen').then(m => ({ default: m.ServersScreen })))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
 
+// One delegated handler. The clipping layer exists only during a press and
+// never clips button labels, focus rings or flyouts.
+function materialPress(event: React.PointerEvent | React.KeyboardEvent) {
+  if (document.documentElement.dataset.uiStyle !== 'material') return
+  if ('key' in event ? event.repeat || !['Enter', ' '].includes(event.key) : event.button !== 0 || !event.isPrimary) return
+  const button = event.target instanceof Element && event.target.closest<HTMLElement>(
+    'button:is(.btn, .rail-item, .tab, .segmented-option, .build-card, .tool-btn, .rail-search):enabled',
+  )
+  if (!button || !button.animate || button.getAttribute('aria-disabled') === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const rect = button.getBoundingClientRect()
+  const x = 'clientX' in event ? event.clientX - rect.left : rect.width / 2
+  const y = 'clientY' in event ? event.clientY - rect.top : rect.height / 2
+  const radius = Math.hypot(Math.max(x, rect.width - x), Math.max(y, rect.height - y))
+  const clip = document.createElement('span')
+  clip.className = 'material-press'
+  clip.setAttribute('aria-hidden', 'true')
+  const wave = document.createElement('span')
+  wave.style.cssText = `left:${x - radius}px;top:${y - radius}px;width:${radius * 2}px;height:${radius * 2}px`
+  clip.append(wave)
+  button.append(clip)
+  const animation = wave.animate([
+    { transform: 'scale(0)', opacity: .2 },
+    { transform: 'scale(1)', opacity: 0 },
+  ], { duration: 450, easing: 'cubic-bezier(.2,0,0,1)' })
+  animation.onfinish = animation.oncancel = () => clip.remove()
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('builds')
   const [contentRequest, setContentRequest] = useState<{ id: number; kind: ContentKind } | null>(null)
@@ -467,7 +494,8 @@ export default function App() {
   }, [profiles, setActiveProfile, paletteOpen, locale])
 
   return (
-    <div className="app" data-game-running={running.length || undefined}>
+    <div className="app" data-game-running={running.length || undefined}
+      onPointerDownCapture={materialPress} onKeyDownCapture={materialPress}>
       <div className="app-bg" aria-hidden="true"><div className="winter-snow" /></div>
       <aside className="rail">
         <div className="rail-brand">

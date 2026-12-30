@@ -1,5 +1,25 @@
 import { useId } from 'react'
 
+// The same lunar silhouette appears in the style sample and the launch panel.
+export function MaterialMoon({ sample = false }: { sample?: boolean }) {
+  return (
+    <svg aria-hidden="true" className={sample ? 'sample-moon' : 'material-moon'}
+      x={sample ? 148 : undefined} y={sample ? 18 : undefined}
+      width={sample ? 56 : '100%'} height={sample ? 56 : undefined} viewBox="0 0 240 240">
+      <g className="moon-petals" fill="var(--accent)">
+        <circle cx="120" cy="120" r="87" />
+        {Array.from({ length: 12 }, (_, i) =>
+          <circle key={i} cx="120" cy="47" r="34" transform={`rotate(${i * 30} 120 120)`} />)}
+      </g>
+      <g fill="var(--accent-ink)">
+        <path d="M127 60A61 61 0 1 0 180 140A55 55 0 0 1 127 60Z" />
+        <path className="moon-spark" d="M151 64Q154 90 177 93Q154 96 151 121Q148 96 125 93Q148 90 151 64Z" />
+        <path d="M183 107Q184 117 193 118Q184 119 183 129Q182 119 173 118Q182 117 183 107Z" />
+      </g>
+    </svg>
+  )
+}
+
 const SPARKS: { x: number; y: number; r: number; fill: string; cls: string }[] = [
   { x: 70, y: 70, r: 8, fill: '#e6a01e', cls: 'spark-1' },
   { x: 298, y: 78, r: 7, fill: 'var(--accent)', cls: 'spark-2' },
