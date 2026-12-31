@@ -89,6 +89,8 @@ permissions = [
   "allow-create-profile",
   "allow-delete-profile",
   "allow-duplicate-profile",
+  "allow-prepare-mod-probe",
+  "allow-release-game-window",
   "allow-install-modpack-version",
   "allow-launch-profile",
   "allow-list-profiles",

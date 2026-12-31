@@ -2371,7 +2371,15 @@ fn watch_game(w: Watch, perf: &super::launch_perf::LaunchPerf) {
         if review_ok && !crashed && elapsed >= EARLY_EXIT_SECS {
             super::goodrun::record_good_run(&pname, &mods_at_start);
         }
-        if was_stopped(pid) {
+        let stopped = was_stopped(pid);
+        if pname.starts_with("Nyx Detective") && (stopped || !crashed) {
+            crate::background::emit_main(
+                &app2,
+                "probe-finished",
+                (&pname, !stopped && status.is_ok()),
+            );
+        }
+        if stopped {
             return;
         }
         if !crashed && matches!(&status, Ok(s) if s.success()) {

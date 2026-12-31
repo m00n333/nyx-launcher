@@ -126,6 +126,7 @@ fn now_ms() -> u64 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
+    Game,
     Tray,
     Autostart,
 }

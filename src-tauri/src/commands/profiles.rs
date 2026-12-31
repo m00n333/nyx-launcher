@@ -349,3 +349,19 @@ pub async fn transfer_export(profile: String) -> Result<(), String> {
     .map_err(|e| e.to_string())??;
     Ok(())
 }
+
+#[tauri::command(async)]
+pub fn prepare_mod_probe(name: String) -> Result<engine::Probe, String> {
+    engine::prepare_probe(&name)
+}
+
+#[tauri::command]
+pub fn release_game_window(app: tauri::AppHandle, profile: String) {
+    use tauri::Manager;
+    // A very short-lived JVM can already have exited during the launch animation.
+    if engine::running_games().contains(&profile)
+        && !app.state::<super::launcher_update::Pending>().busy()
+    {
+        crate::background::unload(&app, crate::background::Reason::Game, None, None);
+    }
+}

@@ -1,8 +1,11 @@
+import type { AppCtx } from '../App'
+import { Detective } from './Detective'
 import { t } from '../i18n'
 import { Modal } from '../ui'
 
 export interface CrashReport {
   profile: string
+  kind: string
   reason: string
   cause: string
   exit?: string
@@ -10,12 +13,13 @@ export interface CrashReport {
   actions: { label: string, hint?: string, steps?: string[] }[]
 }
 
-export default function CrashDialog({ report, close }: {report: CrashReport, close: () => void}) {
+export default function CrashDialog({ report, close, ctx, probe }: {ctx: AppCtx, probe: {current: string}, report: CrashReport, close: () => void}) {
   return <Modal title={t('Игра завершилась с ошибкой')} onClose={close}>
     <div className="build-check">
       <strong>{report.profile}</strong>
       <p>{report.reason}</p>
       {!!report.culprits.length && <div className="mono">{report.culprits.join(', ')}</div>}
+      <Detective key={report.profile} report={report} ctx={ctx} probe={probe} />
       <h3>{t('Как исправить')}</h3>
       {report.actions.length ? report.actions.map((action, i) => (
         <div className="build-check-issue" key={i}>

@@ -1,0 +1,25 @@
+.nyx-friend { position: fixed; z-index: 65; pointer-events: none; container-type: inline-size; }
+.nyx-friend button { position: absolute; pointer-events: auto; touch-action: none; padding: 0; border: 0; }
+.nyx-grab { inset: 20% 12% 6%; background: transparent; cursor: grab; border-radius: 45%; }
+.nyx-grab:active { cursor: grabbing; }
+.nyx-size { bottom: 8%; right: 12%; height: 24px; width: 24px; border-radius: 50%; color: var(--text); background: var(--surface); cursor: nwse-resize; opacity: 0; visibility: hidden; transition: opacity .16s .3s, visibility 0s .46s; }
+.nyx-friend:is(:hover,:focus-within) .nyx-size { opacity: 1; visibility: visible; transition-delay: 0s; }
+.nyx-pose, .nyx-pose img { width: 100%; height: 100%; display: block; position: absolute; }
+.nyx-pose { animation: nyx-hover 3.8s ease-in-out infinite alternate; }
+.nyx-eye { position: absolute; width: 3.5%; height: 7%; border-radius: 50%; background: #ffeaff; box-shadow: 0 0 6px #cc75ff; translate: calc(-50% + var(--look-x, 0px)) calc(-50% + var(--look-y, 0px)); transition: translate .12s; animation: nyx-blink 4.6s infinite; }
+.nyx-pose b { position: absolute; top: 14%; right: 13%; color: #decaff; font-size: 10cqw; transform: rotate(-15deg); }
+[data-mode=sleep] .nyx-eye { animation: none; scale: 1.4 .14; translate: -50% 0; }
+.nyx-pose svg { position: absolute; width: 28%; left: 57%; top: 18%; transform-origin: 80% 90%; animation: nyx-inspect 1.6s ease-in-out infinite alternate; }
+.nyx-pose span { position: absolute; left: 72%; top: 34%; color: #ffdd76; text-shadow: 0 0 10px #ffae46; line-height: 1; font-size: 18cqw; animation: nyx-catch 1.4s ease-in infinite; }
+[data-mode=launch] .nyx-pose span { animation: nyx-release 1s ease-out both; }
+@keyframes nyx-hover { to { transform: translateY(-4%) rotate(2deg); } }
+@keyframes nyx-blink { 0%, 91%, 95%, 100% { scale: 1; } 93% { scale: 1 .08; } }
+@keyframes nyx-inspect { to { transform: rotate(17deg); } }
+@keyframes nyx-catch { from { transform: translate(-40%,-320%) rotate(-90deg); opacity: 0; } 40%,80% { opacity: 1; } to { transform: scale(.3); opacity: 0; } }
+@keyframes nyx-release { from { transform: scale(.2); } 55% { opacity: 1; } to { transform: translate(-180%,-300%) rotate(130deg) scale(1.5); opacity: 0; } }
+html[data-inactive] .nyx-friend * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .nyx-friend * { animation: none !important; transition: none; } }
+
+.app:has(.modal-backdrop) .nyx-friend button { pointer-events: none; }
+.app:has(.modal-backdrop) .nyx-friend[data-mode=idle],
+.app:has(.modal-backdrop) .nyx-friend[data-mode=sleep] { visibility: hidden; }

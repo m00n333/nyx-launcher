@@ -579,6 +579,8 @@ pub fn run() {
             commands::profiles::create_profile,
             commands::profiles::delete_profile,
             commands::profiles::duplicate_profile,
+            commands::profiles::prepare_mod_probe,
+            commands::profiles::release_game_window,
             commands::profiles::install_modpack_version,
             commands::profiles::launch_profile,
             commands::profiles::list_profiles,

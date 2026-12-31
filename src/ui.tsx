@@ -23,6 +23,7 @@ function emitToasts() {
 }
 
 export function toast(text: string, kind: ToastKind = 'info') {
+  if (kind === 'error') window.dispatchEvent(new Event('nyx-error'))
   const item = { id: nextToastId++, text, kind }
   toasts = [...toasts, item]
   emitToasts()

@@ -1,5 +1,7 @@
+import { companionPref, setCompanionPref, useCompanionPref } from './companion'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  invoke,
   accountsLoad,
   accountsSync,
   cancelLaunch,
@@ -150,6 +152,7 @@ const AccountsScreen = lazy(() => import('./screens/AccountsScreen').then(m => (
 const SkinsScreen = lazy(() => import('./screens/SkinsScreen').then(m => ({ default: m.SkinsScreen })))
 const WorldsScreen = lazy(() => import('./screens/WorldsScreen').then(m => ({ default: m.WorldsScreen })))
 const ServersScreen = lazy(() => import('./screens/ServersScreen').then(m => ({ default: m.ServersScreen })))
+const Companion = lazy(() => import('./screens/Companion'))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })))
 
 // One delegated handler. The clipping layer exists only during a press and
@@ -187,6 +190,8 @@ export default function App() {
   const [activeProfile, setActiveProfileState] = useState<string>(() => localStorage.getItem(PROFILE_KEY) || '')
   const [accounts, setAccounts] = useState<Account[]>([])
   const [activeAccount, setActiveAccountState] = useState<string>('')
+  const probe = useRef('')
+  const companion = useCompanionPref('enabled') === '1'
   const [crashes, setCrashes] = useState<CrashReport[]>([])
   const [running, setRunning] = useState<string[]>([])
   const [launch, setLaunch] = useState<LaunchState | null>(null)
@@ -339,7 +344,7 @@ export default function App() {
     void onEvent<CrashReport>('game-crash', report => {
       if (!alive) return
       setLaunch(prev => prev?.profile === report.profile ? null : prev)
-      setCrashes(prev => [...prev, report])
+      if (probe.current !== report.profile) setCrashes(prev => [...prev, report])
       refreshRunning()
     }).then(unlisten => {
       if (!alive) return unlisten?.()
@@ -402,6 +407,13 @@ export default function App() {
         // Refresh the play/stop action immediately instead of waiting for the next poll.
         refreshRunning()
         if (outcome === 'started') {
+          const friend = companionPref('enabled') === '1'
+          if (friend) setCompanionPref('launch', '1')
+          if (localStorage.getItem('adequate.releaseWindow') !== '0') {
+            window.setTimeout(() => {
+              void invoke('release_game_window', { profile: profile.name }).catch(e => toast(errorText(e), 'error'))
+            }, friend ? 1250 : 150)
+          }
           toast(t('Запуск: {profile}', { profile: profile.name }), 'success')
           setLaunch((prev) => (prev ? { ...prev, running: false, pct: 100, msg: t('Игра запущена') } : prev))
         } else if (outcome === 'focused' || outcome === 'running' || outcome === 'starting') {
@@ -626,9 +638,14 @@ export default function App() {
         </Modal>
       )}
       {crashes.length > 0 && !welcomeOpen && !launch && <Suspense fallback={<Spinner />}>
-        <CrashDialog report={crashes[0]} close={() => setCrashes(prev => prev.slice(1))} />
+        <CrashDialog ctx={ctx} probe={probe} report={crashes[0]} close={() => setCrashes(prev => prev.slice(1))} />
       </Suspense>}
       {welcomeOpen && <Suspense fallback={<Spinner />}><WelcomeModal onDone={finishWelcome} /></Suspense>}
+      {companion && !welcomeOpen && <Suspense fallback={null}><Companion
+        downloading={Object.keys(jobs).some(key => /^(mr|cf)-mod:/.test(key))}
+        error={!!launch?.error || !!crashes.length}
+        launched={!!launch && !launch.running && !launch.error && launch.pct === 100}
+      /></Suspense>}
       <ToastHost />
     </div>
   )

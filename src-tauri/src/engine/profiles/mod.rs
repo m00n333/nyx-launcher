@@ -2,6 +2,8 @@
 mod backups;
 mod client_imports;
 mod diskusage;
+mod probe;
+pub use probe::{prepare_probe, Probe};
 mod export;
 mod files;
 mod groups;

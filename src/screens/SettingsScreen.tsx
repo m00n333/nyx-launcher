@@ -1,3 +1,4 @@
+import { setCompanionPref, useCompanionPref } from '../companion'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { AppCtx } from '../App'
 import {
@@ -41,6 +42,11 @@ export function SettingsScreen({ ctx, update }: { ctx: AppCtx; update: LauncherU
   const [version, setVersion] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
+  const enabled = useCompanionPref('enabled') === '1'
+  const color = useCompanionPref('color') || 'violet'
+  const launch = useCompanionPref('launch')
+  const download = useCompanionPref('download')
+  const [release, setRelease] = useState(() => localStorage.getItem('adequate.releaseWindow') !== '0')
   const [autostart, setAutostart] = useState(false)
   const [moveOpen, setMoveOpen] = useState<string | null>(null)
 
@@ -107,6 +113,26 @@ export function SettingsScreen({ ctx, update }: { ctx: AppCtx; update: LauncherU
 
       <LanguageSection />
 
+      <section className="section settings-panel">
+        <h2>Nyx Companion</h2>
+        <label className="check-row">
+          <input type="checkbox" checked={enabled} onChange={e => setCompanionPref('enabled', e.target.checked ? '1' : '0')} />
+          {t('Показывать Никса')}
+        </label>
+        {enabled && <>
+          <p className="section-hint">{t('Перетащи Никса за капюшон. Потяни за стрелку, чтобы изменить размер.')}</p>
+          <div className="row gap wrap">
+            {[
+              ['violet', t('Фиолетовый'), true],
+              ['ice', launch ? t('Ледяной') : t('Ледяной · запусти игру'), !!launch],
+              ['rose', download ? t('Розовый') : t('Розовый · скачай мод'), !!download],
+            ].map(([key, label, unlocked]) => <button key={String(key)} disabled={!unlocked}
+              aria-pressed={key === color} className={key === color ? 'btn btn-primary' : 'btn'}
+              onClick={() => setCompanionPref('color', String(key))}>{label}</button>)}
+          </div>
+        </>}
+      </section>
+
       <Suspense fallback={null}>
         <AppearanceSection />
       </Suspense>
@@ -150,6 +176,13 @@ export function SettingsScreen({ ctx, update }: { ctx: AppCtx; update: LauncherU
 
         <section className="section">
           <h2>{t('Система')}</h2>
+          <label className="check-row">
+            <input type="checkbox" checked={release} onChange={e => {
+              setRelease(e.target.checked)
+              localStorage.setItem('adequate.releaseWindow', e.target.checked ? '1' : '0')
+            }} />
+            {t('Выгружать интерфейс на время игры')}
+          </label>
           <p className="section-hint">{t('Автозапуск приложения вместе с системой.')}</p>
           <label className="check-row">
             <input
